@@ -1151,6 +1151,17 @@
                 repairBidirectionalRelationships();
                 setCloudStatus('syncing', 'Menyimpan ke awan...');
 
+                if (members.length === 0) {
+                    const { error: wipeErr } = await supabaseClient
+                        .from(SUPABASE_TABLE)
+                        .delete()
+                        .not('id', 'is', null);
+                    if (wipeErr) throw wipeErr;
+                    setCloudStatus('connected', 'Awan Aktif');
+                    renderTree();
+                    return;
+                }
+
                 const { data: existingRows, error: fetchErr } = await supabaseClient
                     .from(SUPABASE_TABLE)
                     .select('id, payload');
@@ -1236,6 +1247,42 @@
             } catch (err) {
                 console.warn('Gagal menyegerak ke Supabase:', err);
                 setCloudStatus('offline', 'Sandaran Lokal');
+                showToast(`Ralat awan: ${err && err.message ? err.message : 'Semak RLS DELETE di Supabase'}`);
+            }
+        }
+
+        async function deleteMemberRowFromCloud(memberId) {
+            if (!cloudReady || !supabaseClient || !memberId) return false;
+            try {
+                const { error: directErr } = await supabaseClient
+                    .from(SUPABASE_TABLE)
+                    .delete()
+                    .eq('id', memberId);
+                if (!directErr) return true;
+
+                const { data: rows, error: fetchErr } = await supabaseClient
+                    .from(SUPABASE_TABLE)
+                    .select('id, payload');
+                if (fetchErr) throw fetchErr;
+
+                const matchingRows = (rows || []).filter(r =>
+                    String(r.id) === String(memberId) ||
+                    (r.payload && String(r.payload.id) === String(memberId))
+                );
+
+                for (const r of matchingRows) {
+                    const { error: delErr } = await supabaseClient
+                        .from(SUPABASE_TABLE)
+                        .delete()
+                        .eq('id', r.id);
+                    if (delErr) throw delErr;
+                }
+                return true;
+            } catch (err) {
+                console.warn('Gagal memadam baris dari Supabase:', err);
+                setCloudStatus('offline', 'Sandaran Lokal');
+                showToast(`Gagal padam di awan: ${err && err.message ? err.message : 'Semak RLS DELETE'}`);
+                return false;
             }
         }
 
@@ -1252,7 +1299,18 @@
                     .order('id', { ascending: true });
                 if (error) throw error;
 
-                if (Array.isArray(data) && data.length > 0) {
+                if (Array.isArray(data)) {
+                    if (data.length === 0) {
+                        members = [];
+                        try {
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+                        } catch (e) {}
+                        setCloudStatus('connected', 'Awan Aktif');
+                        renderTree();
+                        if (showFeedback) showToast('Jadual awan Supabase kosong.');
+                        return true;
+                    }
+
                     const aliasMap = new Map();
                     const cloudMembers = data.map(row => {
                         const p = (row.payload && typeof row.payload === 'object') ? { ...row.payload } : {};
@@ -1633,18 +1691,18 @@
                     (childrenByParent.get(u.id) || []).forEach(cid => {
                         if (!visibleSet.has(cid)) return;
                         const child = getMember(cid);
-                        if (!child) return;
-                        const cParents = child.parents || [];
-                        const belongsToUnit = cParents.some(pid => unitIds.has(pid));
-                        if (belongsToUnit) {
-                            childIds.add(cid);
-                        }
-                    });
+                    if (!child) return;
+                    const cParents = child.parents || [];
+                    const belongsToUnit = cParents.some(pid => unitIds.has(pid));
+                    if (belongsToUnit) {
+                        childIds.add(cid);
+                    }
                 });
-                return Array.from(childIds);
-            }
+            });
+            return Array.from(childIds);
+        }
 
-            function measureSubtreeWidth(memberId, trail = new Set()) {
+        function measureSubtreeWidth(memberId, trail = new Set()) {
                 const unit = getUnitMembers(memberId);
                 if (unit.length === 0) return CARD_W;
                 const unitKey = unit.map(u => u.id).join('+');
@@ -1687,7 +1745,7 @@
                 if (unit.length === 0) return;
                 const unitKey = unit.map(u => u.id).join('+');
                 if (trail.has(unitKey)) return;
-                nextTrail = new Set(trail);
+                const nextTrail = new Set(trail);
                 nextTrail.add(unitKey);
 
                 unit.forEach(u => visitedUnit.add(u.id));
@@ -2881,8 +2939,28 @@
                 const secondParentName = document.getElementById('inputSecondParentName')?.value.trim() || '';
                 const secondParentNickname = document.getElementById('inputSecondParentNickname')?.value.trim() || '';
 
+                const existingParentIds = [...new Set(
+                    (targetMember.parents || [])
+                        .map(String)
+                        .filter(pid => pid !== String(targetMember.id) && Boolean(getMember(pid)))
+                )];
+
+                // Jika ahli sudah mempunyai seorang ibu/bapa tetapi dia sendiri mempunyai pasangan,
+                // pastikan pasangan ibu/bapa tersebut juga dipautkan sebagai ibu/bapa kedua
+                if (existingParentIds.length === 1) {
+                    const firstParent = getMember(existingParentIds[0]);
+                    if (firstParent && Array.isArray(firstParent.spouses)) {
+                        const firstParentSpouseId = firstParent.spouses
+                            .map(String)
+                            .find(sid => sid !== String(targetMember.id) && !existingParentIds.includes(sid) && Boolean(getMember(sid)));
+                        if (firstParentSpouseId) {
+                            existingParentIds.push(firstParentSpouseId);
+                        }
+                    }
+                }
+
                 let secondParentMember = null;
-                if (alsoAddSecond && secondParentName && targetMember.parents.length === 0) {
+                if (alsoAddSecond && secondParentName && existingParentIds.length === 0) {
                     const secondId = 'm_' + (Date.now() + 1) + '_' + Math.random().toString(36).slice(2, 6);
                     const secondGender = gender === 'L' ? 'P' : 'L';
                     secondParentMember = normalizeMemberRecord({
@@ -2902,18 +2980,19 @@
                     });
                     newMember.spouses = [secondId];
                     newMember.marriages[secondId] = { marriageDate: null, divorceDate: null };
-                } else if (targetMember.parents.length === 1) {
-                    const existingParent = getMember(targetMember.parents[0]);
+                } else if (existingParentIds.length >= 1) {
+                    const existingParent = getMember(existingParentIds[0]);
                     if (existingParent) {
                         if (!existingParent.spouses.includes(newId)) existingParent.spouses.push(newId);
-                        newMember.spouses.push(existingParent.id);
+                        if (!newMember.spouses.includes(existingParent.id)) newMember.spouses.push(existingParent.id);
                     }
                 }
 
-                targetMember.parents.push(newId);
-                if (secondParentMember) {
-                    targetMember.parents.push(secondParentMember.id);
+                const updatedParents = [...existingParentIds, newId];
+                if (secondParentMember && !updatedParents.includes(secondParentMember.id)) {
+                    updatedParents.push(secondParentMember.id);
                 }
+                targetMember.parents = [...new Set(updatedParents)].slice(0, 2);
 
                 const wasFirstMember = members.length === 0;
                 members.push(newMember);
@@ -2965,21 +3044,42 @@
             const target = getMember(memberId);
             if (!target) return;
             const photoToRemove = target.photo || '';
+            const idToDelete = String(target.id);
 
             openConfirmModal(
                 'Padam Rekod Ahli?',
                 `Adakah anda pasti mahu memadam rekod "${target.name}" daripada salasilah keluarga?`,
                 async () => {
-                    members = members.filter(m => m.id !== memberId);
+                    if (cloudSyncTimer) {
+                        clearTimeout(cloudSyncTimer);
+                        cloudSyncTimer = null;
+                    }
+
+                    members = members.filter(m => String(m.id) !== idToDelete);
                     members.forEach(m => {
-                        m.parents = (m.parents || []).filter(pid => pid !== memberId);
-                        m.spouses = (m.spouses || []).filter(sid => sid !== memberId);
-                        if (m.marriages && m.marriages[memberId]) delete m.marriages[memberId];
+                        m.parents = (m.parents || []).map(String).filter(pid => pid !== idToDelete);
+                        m.spouses = (m.spouses || []).map(String).filter(sid => sid !== idToDelete);
+                        if (m.marriages && m.marriages[idToDelete]) delete m.marriages[idToDelete];
                     });
-                    selectedMemberId = null;
+                    if (String(selectedMemberId) === idToDelete) {
+                        selectedMemberId = null;
+                    }
                     closeProfileDrawer();
-                    saveToStorage();
+
+                    try {
+                        repairBidirectionalRelationships();
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+                    } catch (err) {
+                        console.warn('Gagal menyimpan ke localStorage:', err);
+                    }
+
                     renderTree();
+
+                    if (cloudReady && supabaseClient) {
+                        await deleteMemberRowFromCloud(idToDelete);
+                        await pushMembersToCloud();
+                    }
+
                     if (photoToRemove) await deleteAvatarsFromSupabaseStorage([photoToRemove]);
                     showToast(`Rekod ${target.name} telah dipadam.`);
                 }
@@ -3334,12 +3434,28 @@
                     'Kosongkan Semua Data?',
                     'Semua rekod ahli keluarga dan gambar profil di awan akan dipadamkan.',
                     async () => {
+                        if (cloudSyncTimer) {
+                            clearTimeout(cloudSyncTimer);
+                            cloudSyncTimer = null;
+                        }
+
                         members = [];
                         selectedMemberId = null;
                         activeGenerationFilter = null;
                         closeProfileDrawer();
-                        saveToStorage();
+
+                        try {
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+                        } catch (err) {
+                            console.warn('Gagal mengosongkan localStorage:', err);
+                        }
+
                         renderTree();
+
+                        if (cloudReady && supabaseClient) {
+                            await pushMembersToCloud();
+                        }
+
                         if (allPhotos.length > 0) await deleteAvatarsFromSupabaseStorage(allPhotos);
                         showToast('Semua data dan gambar salasilah telah dikosongkan.');
                     }
