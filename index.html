@@ -717,36 +717,99 @@
             if (!idMap || idMap.size === 0) return;
 
             const translateId = (rawId) => {
+                if (rawId === null || rawId === undefined) return '';
                 const key = String(rawId);
-                return idMap.has(key) ? idMap.get(key) : key;
+                let current = key;
+                const seen = new Set();
+                while (idMap.has(current) && !seen.has(current)) {
+                    seen.add(current);
+                    current = String(idMap.get(current));
+                }
+                return current;
             };
 
             members.forEach(m => {
+                m.id = translateId(m.id);
                 if (Array.isArray(m.parents)) {
-                    m.parents = [...new Set(m.parents.map(translateId))];
+                    m.parents = [...new Set(m.parents.map(translateId).filter(Boolean))];
                 }
                 if (Array.isArray(m.spouses)) {
-                    m.spouses = [...new Set(m.spouses.map(translateId))];
+                    m.spouses = [...new Set(m.spouses.map(translateId).filter(Boolean))];
                 }
                 if (m.marriages && typeof m.marriages === 'object') {
                     const nextMarriages = {};
                     Object.keys(m.marriages).forEach(spKey => {
                         const mappedSpKey = translateId(spKey);
-                        nextMarriages[mappedSpKey] = { ...m.marriages[spKey] };
+                        if (mappedSpKey) {
+                            nextMarriages[mappedSpKey] = { ...m.marriages[spKey] };
+                        }
                     });
                     m.marriages = nextMarriages;
                 }
             });
 
-            if (selectedMemberId && idMap.has(String(selectedMemberId))) {
-                selectedMemberId = idMap.get(String(selectedMemberId));
+            if (selectedMemberId) {
+                selectedMemberId = translateId(selectedMemberId);
             }
+        }
+
+        /**
+         * Menyelaraskan hubungan dua hala (spouses, marriages, dan parents)
+         * supaya tidak ada rujukan yatim atau putus selepas muat semula dari awan.
+         */
+        function repairBidirectionalRelationships() {
+            const validIds = new Set(members.map(m => String(m.id)));
+
+            members.forEach(m => {
+                const mId = String(m.id);
+                m.id = mId;
+
+                m.parents = [...new Set((m.parents || []).map(String))]
+                    .filter(pid => pid !== mId && validIds.has(pid));
+
+                m.spouses = [...new Set((m.spouses || []).map(String))]
+                    .filter(sid => sid !== mId && validIds.has(sid));
+
+                const cleanMarriages = {};
+                if (m.marriages && typeof m.marriages === 'object') {
+                    Object.keys(m.marriages).forEach(spKey => {
+                        const sId = String(spKey);
+                        if (validIds.has(sId) && sId !== mId) {
+                            cleanMarriages[sId] = { ...m.marriages[spKey] };
+                        }
+                    });
+                }
+                m.marriages = cleanMarriages;
+            });
+
+            // Pastikan setiap pasangan saling merujuk antara satu sama lain
+            members.forEach(m => {
+                const mId = String(m.id);
+                (m.spouses || []).forEach(spId => {
+                    const sp = getMember(spId);
+                    if (!sp) return;
+                    if (!sp.spouses.includes(mId)) {
+                        sp.spouses.push(mId);
+                    }
+                    const recA = m.marriages[spId] || {};
+                    const recB = sp.marriages[mId] || {};
+                    const mergedMarriage = {
+                        marriageDate: recA.marriageDate || recB.marriageDate || null,
+                        divorceDate: recA.divorceDate || recB.divorceDate || null
+                    };
+                    if (mergedMarriage.marriageDate || mergedMarriage.divorceDate) {
+                        m.marriages[spId] = { ...mergedMarriage };
+                        sp.marriages[mId] = { ...mergedMarriage };
+                    }
+                });
+            });
         }
 
         async function pushMembersToCloud(explicitNotify = false) {
             if (!cloudReady || !supabaseClient) return false;
             setCloudStatus('syncing', 'Menyimpan...');
             try {
+                repairBidirectionalRelationships();
                 const nowIso = new Date().toISOString();
 
                 const { data: existingRows, error: fetchErr } = await supabaseClient
@@ -759,17 +822,25 @@
                 const existingIntIds = new Set();
                 (existingRows || []).forEach(row => {
                     const rowId = row.id;
-                    existingIntIds.add(String(rowId));
+                    const rowIdStr = String(rowId);
+                    existingIntIds.add(rowIdStr);
                     const p = row.payload && typeof row.payload === 'object' ? row.payload : {};
-                    const logicalId = p.id || String(rowId);
-                    existingByMemberId.set(String(logicalId), rowId);
+                    const logicalId = p.id ? String(p.id) : rowIdStr;
+                    existingByMemberId.set(logicalId, rowId);
+                    existingByMemberId.set(rowIdStr, rowId);
                 });
 
                 const currentLogicalIds = new Set(members.map(m => String(m.id)));
                 const staleRowIds = [];
-                existingByMemberId.forEach((rowId, logicalId) => {
-                    if (!currentLogicalIds.has(logicalId)) {
-                        staleRowIds.push(rowId);
+                const seenStaleIds = new Set();
+                (existingRows || []).forEach(row => {
+                    const rowIdStr = String(row.id);
+                    const p = row.payload && typeof row.payload === 'object' ? row.payload : {};
+                    const logicalId = p.id ? String(p.id) : rowIdStr;
+                    const stillPresent = currentLogicalIds.has(rowIdStr) || currentLogicalIds.has(logicalId);
+                    if (!stillPresent && !seenStaleIds.has(rowIdStr)) {
+                        seenStaleIds.add(rowIdStr);
+                        staleRowIds.push(row.id);
                     }
                 });
 
@@ -784,11 +855,13 @@
                 const rowsToUpdate = [];
                 const rowsToInsert = [];
                 const idTranslationMap = new Map();
+                const queuedRowIds = new Set();
 
                 members.forEach(m => {
                     const logicalId = String(m.id);
                     const matchedRowId = existingByMemberId.get(logicalId);
-                    if (matchedRowId !== undefined && matchedRowId !== null) {
+                    if (matchedRowId !== undefined && matchedRowId !== null && !queuedRowIds.has(String(matchedRowId))) {
+                        queuedRowIds.add(String(matchedRowId));
                         const finalIdStr = String(matchedRowId);
                         if (finalIdStr !== logicalId) {
                             idTranslationMap.set(logicalId, finalIdStr);
@@ -798,7 +871,8 @@
                             payload: { ...m, id: finalIdStr },
                             updated_at: nowIso
                         });
-                    } else if (/^\d+$/.test(logicalId) && !existingIntIds.has(logicalId)) {
+                    } else if (/^\d+$/.test(logicalId) && !existingIntIds.has(logicalId) && !queuedRowIds.has(logicalId)) {
+                        queuedRowIds.add(logicalId);
                         rowsToInsert.push({
                             id: Number(logicalId),
                             payload: { ...m, id: logicalId },
@@ -835,12 +909,8 @@
 
                 if (idTranslationMap.size > 0) {
                     remapMemberReferences(idTranslationMap);
-                    members.forEach(m => {
-                        if (idTranslationMap.has(String(m.id))) {
-                            m.id = idTranslationMap.get(String(m.id));
-                        }
-                    });
                 }
+                repairBidirectionalRelationships();
 
                 if (rowsToUpdate.length > 0) {
                     const refreshedUpdates = rowsToUpdate.map(item => {
@@ -859,7 +929,10 @@
 
                 if (idTranslationMap.size > 0 && rowsToInsert.length > 0) {
                     const newlyInsertedUpdates = [];
+                    const seenNewIds = new Set();
                     idTranslationMap.forEach((newId, oldId) => {
+                        if (seenNewIds.has(newId)) return;
+                        seenNewIds.add(newId);
                         const mem = getMember(newId);
                         if (mem) {
                             newlyInsertedUpdates.push({
@@ -916,14 +989,24 @@
                 setCloudStatus('connected', 'Awan Aktif');
 
                 if (Array.isArray(data) && data.length > 0) {
+                    const aliasMap = new Map();
                     const cloudMembers = data
                         .map(row => {
                             const p = row.payload && typeof row.payload === 'object' ? row.payload : {};
-                            return normalizeMemberRecord({ ...p, id: String(row.id) });
+                            const rowIdStr = String(row.id);
+                            if (p.id !== undefined && p.id !== null && String(p.id) !== rowIdStr) {
+                                aliasMap.set(String(p.id), rowIdStr);
+                            }
+                            return normalizeMemberRecord({ ...p, id: rowIdStr });
                         })
                         .filter(Boolean);
 
                     members = cloudMembers;
+                    if (aliasMap.size > 0) {
+                        remapMemberReferences(aliasMap);
+                    }
+                    repairBidirectionalRelationships();
+
                     try {
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
                     } catch (_) {}
