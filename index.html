@@ -20,6 +20,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <script>
+        // Konfigurasi tema Tailwind khusus untuk tipografi dan tona warna WarisanKita
         tailwind.config = {
             theme: {
                 extend: {
@@ -39,6 +40,7 @@
     </script>
 
     <style>
+        /* Corak latar belakang kanvas bertitik halus */
         .bg-heritage-grid {
             background-color: #f7f8f5;
             background-image:
@@ -48,6 +50,7 @@
             background-position: 0 0, 14px 14px;
         }
 
+        /* Gaya kad ahli keluarga dengan tinggi minimum supaya lencana tambahan tidak memotong kandungan */
         .member-card {
             width: 236px;
             min-height: 122px;
@@ -72,6 +75,7 @@
             opacity: 0.32;
         }
 
+        /* Gaya garisan salasilah antara ibu bapa dan anak */
         .tree-link {
             fill: none;
             stroke: #94a3b8;
@@ -96,6 +100,7 @@
             stroke-dasharray: 7 5;
         }
 
+        /* Gaya garisan penghubung antara pasangan */
         .spouse-connector {
             fill: none;
             stroke: #f59e0b;
@@ -108,10 +113,12 @@
             stroke-dasharray: 3 4;
         }
 
+        /* Animasi lancar ketika kamera bergerak atau zum */
         .camera-smooth {
             transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
         }
 
+        /* Skrolbar halus */
         ::-webkit-scrollbar {
             width: 6px;
             height: 6px;
@@ -149,6 +156,7 @@
             </div>
         </div>
 
+        <!-- Kotak Carian Ahli -->
         <div class="relative flex-1 max-w-md mx-1 sm:mx-4">
             <div class="relative flex items-center">
                 <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none"></i>
@@ -165,6 +173,7 @@
             <div id="searchResults" class="hidden absolute left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-slate-200 max-h-72 overflow-y-auto divide-y divide-slate-100 z-50"></div>
         </div>
 
+        <!-- Statistik Ringkas & Menu Urus Data -->
         <div class="flex items-center gap-2">
             <div class="hidden xl:flex items-center gap-2 mr-1 bg-sage-50 px-3 py-1.5 rounded-xl border border-emerald-900/10 text-xs">
                 <div class="flex items-center gap-1.5 text-emerald-900 font-semibold">
@@ -233,7 +242,7 @@
         </div>
     </header>
 
-    <!-- ================= RUANG UTAMA ================= -->
+    <!-- ================= RUANG UTAMA KANVAS ================= -->
     <main class="relative flex-1 overflow-hidden select-none">
         <div id="emptyStateOverlay" class="hidden absolute inset-0 z-20 flex items-center justify-center p-4 pointer-events-none">
             <div class="bg-white/95 backdrop-blur-md border border-emerald-900/10 rounded-3xl shadow-2xl max-w-md w-full p-7 text-center pointer-events-auto">
@@ -266,6 +275,7 @@
             </div>
         </div>
 
+        <!-- Kanvas Interaktif Dengan Sokongan Seret & Pinch-To-Zoom -->
         <div id="canvasViewport" class="w-full h-full bg-heritage-grid cursor-grab active:cursor-grabbing relative overflow-hidden touch-none">
             <div id="treeWorld" class="absolute top-0 left-0 origin-top-left will-change-transform">
                 <svg id="connectionsSvg" class="overflow-visible pointer-events-none absolute top-0 left-0"></svg>
@@ -274,6 +284,7 @@
             </div>
         </div>
 
+        <!-- Panel Legenda & Penapis Generasi -->
         <div id="legendPanel" class="hidden absolute top-4 left-4 z-20 w-64 bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-emerald-950/10 p-4">
             <div class="flex items-center justify-between mb-2.5">
                 <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-950 flex items-center gap-1.5">
@@ -321,6 +332,7 @@
             </div>
         </div>
 
+        <!-- Bar Kawalan Zum & Kamera Di Bahagian Bawah -->
         <div class="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 bg-white/95 backdrop-blur-md px-2.5 py-1.5 rounded-2xl shadow-lg border border-emerald-950/10">
             <button id="zoomOutBtn" type="button" title="Zum Keluar" class="p-2 rounded-xl hover:bg-slate-100 text-slate-700 transition-colors">
                 <i data-lucide="zoom-out" class="w-4 h-4"></i>
@@ -344,6 +356,7 @@
             </button>
         </div>
 
+        <!-- Panel Profil Sisi Kanan -->
         <aside id="profileDrawer" class="fixed sm:absolute top-16 sm:top-0 right-0 bottom-0 w-full sm:w-96 bg-white shadow-2xl border-l border-slate-200 z-30 transform translate-x-full transition-transform duration-300 ease-out flex flex-col">
             <div class="bg-gradient-to-br from-emerald-800 via-emerald-900 to-emerald-950 p-6 text-white relative shrink-0">
                 <button id="closeDrawerBtn" type="button" class="absolute top-4 right-4 p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors">
@@ -586,6 +599,31 @@
                         <div id="marriageEntriesContainer" class="space-y-3"></div>
                     </div>
 
+                    <!-- Dropdown Pilih Bapa & Ibu Daripada Data Sedia Ada -->
+                    <div id="editParentsWrapper" class="hidden sm:col-span-2 bg-emerald-50/70 p-4 rounded-2xl border border-emerald-200/90 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="git-fork" class="w-4 h-4 text-emerald-700"></i>
+                                <h4 class="text-xs font-bold text-emerald-950 uppercase tracking-wide">Pilih Ibu & Bapa (Data Sedia Ada)</h4>
+                            </div>
+                            <span class="text-[10.5px] text-slate-500">Pilihan</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Bapa</label>
+                                <select id="inputEditFather" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-xs bg-white">
+                                    <option value="">-- Tiada --</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Ibu</label>
+                                <select id="inputEditMother" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-xs bg-white">
+                                    <option value="">-- Tiada --</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
                     <div id="alsoAddOtherParentWrapper" class="hidden sm:col-span-2 bg-indigo-50/70 p-3.5 rounded-2xl border border-indigo-200/90 space-y-2.5">
                         <label class="flex items-start gap-2.5 cursor-pointer">
                             <input id="inputAlsoAddOtherParent" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-indigo-300 text-indigo-700 focus:ring-indigo-500">
@@ -766,141 +804,15 @@
                 spouses: ['m_1'],
                 marriages: { m_1: { marriageDate: '1968-06-15', divorceDate: null } },
                 collapsed: false
-            },
-            {
-                id: 'm_3',
-                name: 'Mohd Farid bin Haji Ahmad',
-                nickname: 'Abang Farid',
-                gender: 'L',
-                maritalStatus: 'Berkahwin',
-                birthDate: '1970-02-18',
-                deathDate: null,
-                status: 'alive',
-                isAdopted: false,
-                birthState: 'Kelantan',
-                birthDistrict: 'Kota Bharu',
-                birthPlace: 'Kota Bharu, Kelantan',
-                occupation: 'Jurutera Awam',
-                photo: '',
-                bio: 'Anak sulung yang gemar mengumpul gambar lama keluarga dan menguruskan dana kebajikan adik-beradik.',
-                parents: ['m_1', 'm_2'],
-                spouses: ['m_4'],
-                marriages: { m_4: { marriageDate: '1996-12-08', divorceDate: null } },
-                collapsed: false
-            },
-            {
-                id: 'm_4',
-                name: 'Nurul Huda binti Karim',
-                nickname: 'Kak Huda',
-                gender: 'P',
-                maritalStatus: 'Berkahwin',
-                birthDate: '1973-11-04',
-                deathDate: null,
-                status: 'alive',
-                isAdopted: false,
-                birthState: 'Terengganu',
-                birthDistrict: 'Kuala Terengganu',
-                birthPlace: 'Kuala Terengganu, Terengganu',
-                occupation: 'Pensyarah',
-                photo: '',
-                bio: 'Penyayang, teratur dan sentiasa memastikan jadual kelas serta aktiviti anak-anak terjaga.',
-                parents: [],
-                spouses: ['m_3'],
-                marriages: { m_3: { marriageDate: '1996-12-08', divorceDate: null } },
-                collapsed: false
-            },
-            {
-                id: 'm_5',
-                name: 'Aisyah binti Haji Ahmad',
-                nickname: 'Kakngah Aisyah',
-                gender: 'P',
-                maritalStatus: 'Berkahwin',
-                birthDate: '1974-07-29',
-                deathDate: null,
-                status: 'alive',
-                isAdopted: false,
-                birthState: 'Kelantan',
-                birthDistrict: 'Kota Bharu',
-                birthPlace: 'Kota Bharu, Kelantan',
-                occupation: 'Doktor Perubatan',
-                photo: '',
-                bio: 'Anak kedua yang sering menjadi rujukan kesihatan keluarga besar dan aktif dalam aktiviti kemasyarakatan.',
-                parents: ['m_1', 'm_2'],
-                spouses: ['m_6'],
-                marriages: { m_6: { marriageDate: '1999-08-20', divorceDate: null } },
-                collapsed: false
-            },
-            {
-                id: 'm_6',
-                name: 'Hakim bin Razak',
-                nickname: 'Abang Hakim',
-                gender: 'L',
-                maritalStatus: 'Berkahwin',
-                birthDate: '1972-03-11',
-                deathDate: null,
-                status: 'alive',
-                isAdopted: false,
-                birthState: 'Selangor',
-                birthDistrict: 'Petaling',
-                birthPlace: 'Petaling, Selangor',
-                occupation: 'Arkitek',
-                photo: '',
-                bio: 'Minat mendalam terhadap seni bina warisan dan fotografi landskap.',
-                parents: [],
-                spouses: ['m_5'],
-                marriages: { m_5: { marriageDate: '1999-08-20', divorceDate: null } },
-                collapsed: false
-            },
-            {
-                id: 'm_7',
-                name: 'Luqman bin Mohd Farid',
-                nickname: 'Luqman',
-                gender: 'L',
-                maritalStatus: 'Bujang',
-                birthDate: '1998-05-10',
-                deathDate: null,
-                status: 'alive',
-                isAdopted: false,
-                birthState: 'W.P. Kuala Lumpur',
-                birthDistrict: 'Kuala Lumpur',
-                birthPlace: 'Kuala Lumpur',
-                occupation: 'Pembangun Perisian',
-                photo: '',
-                bio: 'Cucu sulung yang membantu mendigitalkan arkib gambar dan rekod salasilah keluarga.',
-                parents: ['m_3', 'm_4'],
-                spouses: [],
-                marriages: {},
-                collapsed: false
-            },
-            {
-                id: 'm_8',
-                name: 'Damia binti Hakim',
-                nickname: 'Adik Damia',
-                gender: 'P',
-                maritalStatus: 'Bujang',
-                birthDate: '2002-10-03',
-                deathDate: null,
-                status: 'alive',
-                isAdopted: true,
-                birthState: 'Selangor',
-                birthDistrict: 'Petaling',
-                birthPlace: 'Petaling, Selangor',
-                occupation: 'Pelajar Seni Reka Grafik',
-                photo: '',
-                bio: 'Dibela sejak kecil oleh Kakngah Aisyah dan Abang Hakim dengan penuh kasih sayang; berbakat besar dalam ilustrasi.',
-                parents: ['m_5', 'm_6'],
-                spouses: [],
-                marriages: {},
-                collapsed: false
             }
         ];
 
         const CARD_W = 236;
         const CARD_H = 122;
-        const SPOUSE_GAP = 46;
-        const SIBLING_GAP = 42;
-        const COUPLE_GROUP_GAP = 64;
-        const LEVEL_HEIGHT = 230;
+        const SPOUSE_GAP = 48;
+        const SIBLING_GAP = 54;
+        const COUPLE_GROUP_GAP = 76;
+        const LEVEL_HEIGHT = 240;
         const COLLAPSE_BTN_OFFSET = 14;
 
         let members = [];
@@ -914,7 +826,11 @@
         let supabaseClient = null;
         let cloudReady = false;
         let cloudSyncTimer = null;
+        let isSyncingCloud = false;
+        let pendingCloudPush = false;
+        let pendingCloudPull = false;
 
+        // Memulakan sambungan SDK Supabase
         function initSupabaseClient() {
             try {
                 if (window.supabase && typeof window.supabase.createClient === 'function') {
@@ -929,6 +845,7 @@
             }
         }
 
+        // Mengemas kini lencana status awan di bar atas
         function setCloudStatus(state, label) {
             const badge = document.getElementById('cloudStatusBadge');
             const dot = document.getElementById('cloudStatusDot');
@@ -948,6 +865,7 @@
             }
         }
 
+        // Menyeragamkan struktur data setiap rekod ahli keluarga
         function normalizeMemberRecord(raw) {
             const gender = raw.gender === 'P' ? 'P' : 'L';
             const status = raw.status === 'deceased' ? 'deceased' : 'alive';
@@ -990,10 +908,7 @@
             };
         }
 
-        /**
-         * Memastikan semua rujukan id dalam parents, spouses, dan marriages
-         * sepadan dengan id rekod semasa selepas penyelarasan dengan awan.
-         */
+        // Memetakan semula rujukan ID apabila ID baris berubah di awan
         function remapMemberReferences(idMap) {
             if (!idMap || idMap.size === 0) return;
 
@@ -1034,10 +949,7 @@
             }
         }
 
-        /**
-         * Menyelaraskan hubungan dua hala (spouses, marriages, dan parents)
-         * supaya tidak ada rujukan yatim atau putus selepas muat semula dari awan.
-         */
+        // Memelihara konsistensi hubungan dua hala (ibu bapa, pasangan, dan anak)
         function repairBidirectionalRelationships() {
             const validIds = new Set(members.map(m => String(m.id)));
 
@@ -1063,7 +975,6 @@
                 m.marriages = cleanMarriages;
             });
 
-            // Pastikan setiap pasangan saling merujuk antara satu sama lain
             members.forEach(m => {
                 const mId = String(m.id);
                 (m.spouses || []).forEach(spId => {
@@ -1085,8 +996,6 @@
                 });
             });
 
-            // Jika seorang anak mempunyai seorang ibu bapa yang berpasangan (dan tiada tarikh cerai),
-            // pastikan pasangan tersebut juga tersenarai sebagai ibu/bapa anak berkenaan
             members.forEach(child => {
                 const currentParents = [...new Set((child.parents || []).map(String).filter(pid => validIds.has(pid)))];
                 if (currentParents.length === 1) {
@@ -1108,7 +1017,6 @@
                 }
             });
 
-            // Selaraskan ikatan pasangan jika seorang anak mempunyai dua ibu/bapa
             members.forEach(child => {
                 const pIds = [...new Set((child.parents || []).map(String).filter(pid => validIds.has(pid)))];
                 if (pIds.length === 2) {
@@ -1126,10 +1034,15 @@
             });
         }
 
+        // Menyimpan data secara tempatan dan menjadualkan penyelarasan ke awan
         function saveToStorage() {
             try {
                 repairBidirectionalRelationships();
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+                if (Array.isArray(members) && members.length > 0) {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+                } else if (Array.isArray(members) && members.length === 0) {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+                }
             } catch (err) {
                 console.warn('Gagal menyimpan ke localStorage:', err);
             }
@@ -1138,20 +1051,47 @@
 
         function scheduleCloudSync() {
             if (!cloudReady || !supabaseClient) return;
+            pendingCloudPush = true;
             if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
             setCloudStatus('syncing', 'Menyimpan...');
             cloudSyncTimer = setTimeout(() => {
-                pushMembersToCloud();
+                runCloudSyncQueue();
             }, 450);
         }
 
+        // Mengurus giliran hantar dan tarik data awan supaya tidak bertindih atau menimpa data baharu
+        async function runCloudSyncQueue() {
+            if (!cloudReady || !supabaseClient || isSyncingCloud) return;
+            isSyncingCloud = true;
+            try {
+                while (pendingCloudPush || pendingCloudPull) {
+                    if (pendingCloudPush) {
+                        pendingCloudPush = false;
+                        await pushMembersToCloudInternal();
+                    } else if (pendingCloudPull) {
+                        pendingCloudPull = false;
+                        await loadFromCloudInternal(false);
+                    }
+                }
+            } finally {
+                isSyncingCloud = false;
+            }
+        }
+
+        // Menghantar dan menyelaraskan semua rekod ke jadual Supabase
         async function pushMembersToCloud() {
+            pendingCloudPush = true;
+            await runCloudSyncQueue();
+        }
+
+        async function pushMembersToCloudInternal() {
             if (!cloudReady || !supabaseClient) return;
             try {
                 repairBidirectionalRelationships();
+                const snapshotMembers = members.map(m => normalizeMemberRecord(JSON.parse(JSON.stringify(m))));
                 setCloudStatus('syncing', 'Menyimpan ke awan...');
 
-                if (members.length === 0) {
+                if (snapshotMembers.length === 0) {
                     const { error: wipeErr } = await supabaseClient
                         .from(SUPABASE_TABLE)
                         .delete()
@@ -1179,7 +1119,7 @@
                 const idTranslationMap = new Map();
                 const keepRowIds = new Set();
 
-                for (const m of members) {
+                for (const m of snapshotMembers) {
                     const prevId = String(m.id);
                     const matchedRow = existingById.get(prevId) || existingByPayloadId.get(prevId);
                     const payloadObj = { ...m };
@@ -1218,13 +1158,46 @@
                 }
 
                 if (idTranslationMap.size > 0) {
-                    remapMemberReferences(idTranslationMap);
+                    const translatedList = snapshotMembers.map(item => ({ ...item }));
+                    const translateId = (rawId) => {
+                        if (rawId === null || rawId === undefined) return '';
+                        let current = String(rawId);
+                        const seen = new Set();
+                        while (idTranslationMap.has(current) && !seen.has(current)) {
+                            seen.add(current);
+                            current = String(idTranslationMap.get(current));
+                        }
+                        return current;
+                    };
+                    translatedList.forEach(item => {
+                        item.id = translateId(item.id);
+                        item.parents = [...new Set((item.parents || []).map(translateId).filter(Boolean))];
+                        item.spouses = [...new Set((item.spouses || []).map(translateId).filter(Boolean))];
+                        if (item.marriages && typeof item.marriages === 'object') {
+                            const nextM = {};
+                            Object.keys(item.marriages).forEach(k => {
+                                const nk = translateId(k);
+                                if (nk) nextM[nk] = { ...item.marriages[k] };
+                            });
+                            item.marriages = nextM;
+                        }
+                    });
+
+                    // Kemas kini ID pada objek `members` aktif jika masih sepadan dengan rekod semasa
+                    const activeByOldId = new Map(members.map(curr => [String(curr.id), curr]));
+                    translatedList.forEach(tItem => {
+                        const matchedLive = activeByOldId.get(tItem.id) || [...activeByOldId.values()].find(x => x.name === tItem.name && x.birthDate === tItem.birthDate);
+                        if (matchedLive) {
+                            matchedLive.id = tItem.id;
+                        }
+                    });
                     repairBidirectionalRelationships();
-                    for (const m of members) {
+
+                    for (const tItem of translatedList) {
                         await supabaseClient
                             .from(SUPABASE_TABLE)
-                            .update({ payload: { ...m }, updated_at: new Date().toISOString() })
-                            .eq('id', m.id);
+                            .update({ payload: { ...tItem }, updated_at: new Date().toISOString() })
+                            .eq('id', tItem.id);
                     }
                     try {
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
@@ -1247,10 +1220,11 @@
             } catch (err) {
                 console.warn('Gagal menyegerak ke Supabase:', err);
                 setCloudStatus('offline', 'Sandaran Lokal');
-                showToast(`Ralat awan: ${err && err.message ? err.message : 'Semak RLS DELETE di Supabase'}`);
+                showToast(`Ralat awan (data kekal di lokal): ${err && err.message ? err.message : 'Semak sambungan/RLS'}`);
             }
         }
 
+        // Memadam satu baris ahli daripada Supabase
         async function deleteMemberRowFromCloud(memberId) {
             if (!cloudReady || !supabaseClient || !memberId) return false;
             try {
@@ -1286,11 +1260,22 @@
             }
         }
 
+        // Memuatkan rekod daripada Supabase
         async function loadFromCloud(showFeedback = false) {
             if (!cloudReady || !supabaseClient) {
                 if (showFeedback) showToast('Mod sandaran lokal aktif.');
                 return false;
             }
+            if (isSyncingCloud || pendingCloudPush) {
+                pendingCloudPull = true;
+                await runCloudSyncQueue();
+                return true;
+            }
+            return await loadFromCloudInternal(showFeedback);
+        }
+
+        async function loadFromCloudInternal(showFeedback = false) {
+            if (!cloudReady || !supabaseClient) return false;
             try {
                 setCloudStatus('syncing', 'Memuatkan awan...');
                 const { data, error } = await supabaseClient
@@ -1300,10 +1285,15 @@
                 if (error) throw error;
 
                 if (Array.isArray(data)) {
+                    // Jika awan kosong tetapi kita ada data lokal yang belum dihantar, tolak data lokal ke awan dahulu
                     if (data.length === 0) {
-                        members = [];
+                        if (members.length > 0) {
+                            await pushMembersToCloudInternal();
+                            if (showFeedback) showToast(`Data lokal (${members.length} rekod) telah dihantar ke awan.`);
+                            return true;
+                        }
                         try {
-                            localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
                         } catch (e) {}
                         setCloudStatus('connected', 'Awan Aktif');
                         renderTree();
@@ -1323,7 +1313,19 @@
                         return normalizeMemberRecord(p);
                     });
 
-                    members = cloudMembers;
+                    // Gabungkan rekod lokal yang belum sempat masuk ke awan supaya tiada data baharu terpadam
+                    const cloudIds = new Set(cloudMembers.map(cm => String(cm.id)));
+                    const localOnlyAdditions = members.filter(lm => {
+                        const lid = String(lm.id);
+                        const mappedLid = aliasMap.get(lid) || lid;
+                        return !cloudIds.has(mappedLid) && !cloudMembers.some(cm =>
+                            cm.name === lm.name &&
+                            (cm.birthDate || '') === (lm.birthDate || '') &&
+                            (cm.gender || '') === (lm.gender || '')
+                        );
+                    });
+
+                    members = [...cloudMembers, ...localOnlyAdditions];
                     if (aliasMap.size > 0) {
                         remapMemberReferences(aliasMap);
                     }
@@ -1333,10 +1335,14 @@
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
                     } catch (e) {}
 
+                    if (localOnlyAdditions.length > 0) {
+                        await pushMembersToCloudInternal();
+                    }
+
                     setCloudStatus('connected', 'Awan Aktif');
                     renderTree();
                     if (members.length > 0) fitTreeToScreen(true);
-                    if (showFeedback) showToast(`Disegerakkan: ${members.length} rekod dari awan.`);
+                    if (showFeedback) showToast(`Disegerakkan: ${members.length} rekod sedia.`);
                     return true;
                 }
 
@@ -1560,11 +1566,11 @@
                 .replace(/'/g, '&#039;');
         }
 
+        // Mengira generasi setiap ahli supaya ibu bapa berada di atas anak
         function computeGenerations() {
             const genMap = new Map();
             members.forEach(m => genMap.set(m.id, 1));
 
-            // Turunkan generasi anak supaya sentiasa lebih besar daripada ibu bapa
             let changed = true;
             let guard = 0;
             while (changed && guard < 30) {
@@ -1585,7 +1591,6 @@
                 });
             }
 
-            // Pastikan generasi paling atas bermula dari 1
             let minGen = Infinity;
             members.forEach(m => {
                 const g = genMap.get(m.id) || 1;
@@ -1596,7 +1601,6 @@
                 members.forEach(m => genMap.set(m.id, (genMap.get(m.id) || 1) + shift));
             }
 
-            // Selaraskan pasangan agar berada pada baris generasi yang sama
             changed = true;
             guard = 0;
             while (changed && guard < 30) {
@@ -1625,7 +1629,105 @@
             return genMap;
         }
 
-        function isMemberHiddenByCollapse(memberId, childrenByParent) {
+        // Menyusun adik-beradik daripada yang paling tua kepada yang paling muda
+        function compareSiblingsOldestToYoungest(a, b) {
+            const parseValidBirthMs = (m) => {
+                const raw = m && m.birthDate ? String(m.birthDate).trim() : '';
+                if (!raw) return null;
+                const ts = Date.parse(`${raw}T00:00:00`);
+                return Number.isNaN(ts) ? null : ts;
+            };
+
+            const tsA = parseValidBirthMs(a);
+            const tsB = parseValidBirthMs(b);
+            if (tsA !== null && tsB !== null && tsA !== tsB) {
+                return tsA - tsB;
+            }
+            if (tsA !== null && tsB === null) return -1;
+            if (tsA === null && tsB !== null) return 1;
+
+            const nameA = a && a.name ? String(a.name).toLowerCase() : '';
+            const nameB = b && b.name ? String(b.name).toLowerCase() : '';
+            if (nameA && nameB && nameA !== nameB) {
+                return nameA.localeCompare(nameB);
+            }
+
+            const idxA = members.findIndex(m => m.id === a.id);
+            const idxB = members.findIndex(m => m.id === b.id);
+            return idxA - idxB;
+        }
+
+        // Membandingkan dua ahli mengikut usia (lebih tua = tarikh lahir lebih awal = di kiri)
+        function compareOlderToYounger(a, b) {
+            return compareSiblingsOldestToYoungest(a, b);
+        }
+
+        // Menyusun pasangan supaya lelaki berada di sebelah kiri dan perempuan di sebelah kanan
+        function compareSpousePairMaleLeft(a, b) {
+            if (a && b && a.gender !== b.gender) {
+                return a.gender === 'L' ? -1 : 1;
+            }
+            return compareOlderToYounger(a, b);
+        }
+
+        function resolveNonCrossingOrder(visibleMembers) {
+            const orderedIds = [];
+            const visited = new Set();
+
+            function collectDescendantOrder(memberId, trail = new Set()) {
+                const m = getMember(memberId);
+                if (!m || visited.has(m.id) || trail.has(m.id)) return;
+                const nextTrail = new Set(trail);
+                nextTrail.add(m.id);
+
+                const spouses = (m.spouses || [])
+                    .map(sid => getMember(sid))
+                    .filter(Boolean)
+                    .sort(compareSpousePairMaleLeft);
+
+                const unit = [m, ...spouses].filter((u, idx, arr) => arr.findIndex(x => x.id === u.id) === idx);
+                unit.sort(compareSpousePairMaleLeft);
+                unit.forEach(u => {
+                    if (!visited.has(u.id)) {
+                        visited.add(u.id);
+                        orderedIds.push(u.id);
+                    }
+                });
+
+                const unitIds = new Set(unit.map(u => u.id));
+                const directChildren = [];
+                members.forEach(ch => {
+                    if (!visibleMembers.some(vm => vm.id === ch.id)) return;
+                    const cParents = ch.parents || [];
+                    if (cParents.some(pid => unitIds.has(pid)) && !directChildren.some(dc => dc.id === ch.id)) {
+                        directChildren.push(ch);
+                    }
+                });
+
+                directChildren.sort(compareSiblingsOldestToYoungest);
+                directChildren.forEach(ch => collectDescendantOrder(ch.id, nextTrail));
+            }
+
+            const roots = visibleMembers
+                .filter(m => !(m.parents || []).some(pid => visibleMembers.some(vm => vm.id === pid)))
+                .sort((a, b) => {
+                    const genDiff = (generationMap.get(a.id) || 1) - (generationMap.get(b.id) || 1);
+                    if (genDiff !== 0) return genDiff;
+                    return compareSiblingsOldestToYoungest(a, b);
+                });
+
+            roots.forEach(r => collectDescendantOrder(r.id));
+            visibleMembers.forEach(m => {
+                if (!visited.has(m.id)) {
+                    visited.add(m.id);
+                    orderedIds.push(m.id);
+                }
+            });
+
+            return orderedIds;
+        }
+
+        function isMemberHiddenByCollapse(memberId) {
             const visited = new Set();
             function hasCollapsedAncestor(id) {
                 if (visited.has(id)) return false;
@@ -1645,6 +1747,7 @@
             return hasCollapsedAncestor(memberId);
         }
 
+        // Mengira koordinat (x, y) setiap kad pada kanvas dengan susunan pokok yang stabil
         function computeTreeLayout() {
             layoutPositions.clear();
             generationMap = computeGenerations();
@@ -1660,7 +1763,7 @@
                 });
             });
 
-            const visibleMembers = members.filter(m => !isMemberHiddenByCollapse(m.id, childrenByParent));
+            const visibleMembers = members.filter(m => !isMemberHiddenByCollapse(m.id));
             const visibleSet = new Set(visibleMembers.map(m => m.id));
             if (visibleMembers.length === 0) return;
 
@@ -1677,10 +1780,7 @@
                         unit.push(sp);
                     }
                 });
-                unit.sort((a, b) => {
-                    if (a.gender === b.gender) return 0;
-                    return a.gender === 'L' ? -1 : 1;
-                });
+                unit.sort(compareSpousePairMaleLeft);
                 return unit;
             }
 
@@ -1691,24 +1791,25 @@
                     (childrenByParent.get(u.id) || []).forEach(cid => {
                         if (!visibleSet.has(cid)) return;
                         const child = getMember(cid);
-                    if (!child) return;
-                    const cParents = child.parents || [];
-                    const belongsToUnit = cParents.some(pid => unitIds.has(pid));
-                    if (belongsToUnit) {
-                        childIds.add(cid);
-                    }
+                        if (!child) return;
+                        const cParents = child.parents || [];
+                        if (cParents.some(pid => unitIds.has(pid))) {
+                            childIds.add(cid);
+                        }
+                    });
                 });
-            });
-            return Array.from(childIds);
-        }
+                return Array.from(childIds)
+                    .map(id => getMember(id))
+                    .filter(Boolean)
+                    .sort(compareSiblingsOldestToYoungest)
+                    .map(m => m.id);
+            }
 
-        function measureSubtreeWidth(memberId, trail = new Set()) {
+            function measureSubtreeWidth(memberId, trail = new Set()) {
                 const unit = getUnitMembers(memberId);
                 if (unit.length === 0) return CARD_W;
                 const unitKey = unit.map(u => u.id).join('+');
-                if (trail.has(unitKey)) return unit.length * CARD_W + (unit.length - 1) * SPOUSE_GAP;
-                if (subtreeWidthMemo.has(unitKey)) return subtreeWidthMemo.get(unitKey);
-
+                if (trail.has(unitKey)) return CARD_W;
                 const nextTrail = new Set(trail);
                 nextTrail.add(unitKey);
 
@@ -1730,9 +1831,10 @@
                 }
 
                 let childrenTotalW = 0;
+                const dynamicSiblingGap = childIds.length >= 6 ? SIBLING_GAP + 16 : SIBLING_GAP;
                 childIds.forEach((cid, idx) => {
                     childrenTotalW += measureSubtreeWidth(cid, nextTrail);
-                    if (idx < childIds.length - 1) childrenTotalW += SIBLING_GAP;
+                    if (idx < childIds.length - 1) childrenTotalW += dynamicSiblingGap;
                 });
 
                 const totalW = Math.max(ownWidth, childrenTotalW);
@@ -1752,8 +1854,22 @@
 
                 const subtreeW = measureSubtreeWidth(memberId, trail);
                 const ownWidth = unit.length * CARD_W + (unit.length - 1) * SPOUSE_GAP;
-                const unitStartX = leftX + (subtreeW - ownWidth) / 2;
 
+                const anyCollapsed = unit.some(u => u.collapsed);
+                const childIds = anyCollapsed ? [] : getUnitChildren(unit).filter(cid => {
+                    const cUnit = getUnitMembers(cid).map(u => u.id).join('+');
+                    return !nextTrail.has(cUnit);
+                });
+
+                let childrenTotalW = 0;
+                const dynamicSiblingGap = childIds.length >= 6 ? SIBLING_GAP + 16 : SIBLING_GAP;
+                childIds.forEach((cid, idx) => {
+                    childrenTotalW += measureSubtreeWidth(cid, nextTrail);
+                    if (idx < childIds.length - 1) childrenTotalW += dynamicSiblingGap;
+                });
+
+                // Pusatkan unit ibu bapa tepat di atas lebar subpokoknya
+                const unitStartX = leftX + Math.max(0, (subtreeW - ownWidth) / 2);
                 const maxGen = Math.max(...unit.map(u => generationMap.get(u.id) || 1));
                 const y = (maxGen - 1) * LEVEL_HEIGHT + 60;
 
@@ -1764,39 +1880,25 @@
                     }
                 });
 
-                const anyCollapsed = unit.some(u => u.collapsed);
-                if (anyCollapsed) return;
+                if (anyCollapsed || childIds.length === 0) return;
 
-                const childIds = getUnitChildren(unit).filter(cid => {
-                    const cUnit = getUnitMembers(cid).map(u => u.id).join('+');
-                    return !nextTrail.has(cUnit);
-                });
-
-                if (childIds.length === 0) return;
-
-                let childrenTotalW = 0;
-                childIds.forEach((cid, idx) => {
-                    childrenTotalW += measureSubtreeWidth(cid, nextTrail);
-                    if (idx < childIds.length - 1) childrenTotalW += SIBLING_GAP;
-                });
-
-                const centerOfUnit = unitStartX + ownWidth / 2;
-                let cursorX = centerOfUnit - childrenTotalW / 2;
+                // Pusatkan barisan anak di bawah blok subpokok ibu bapa
+                const childrenStartX = leftX + Math.max(0, (subtreeW - childrenTotalW) / 2);
+                let cursorX = childrenStartX;
 
                 childIds.forEach(cid => {
                     const cw = measureSubtreeWidth(cid, nextTrail);
                     placeSubtree(cid, cursorX, nextTrail);
-                    cursorX += cw + SIBLING_GAP;
+                    cursorX += cw + dynamicSiblingGap;
                 });
             }
 
-            const roots = visibleMembers.filter(m => {
-                const validParents = (m.parents || []).filter(pid => visibleSet.has(pid));
-                return validParents.length === 0;
+            const roots = visibleMembers.filter(m => !(m.parents || []).some(pid => visibleSet.has(pid)));
+            roots.sort((a, b) => {
+                const genDiff = (generationMap.get(a.id) || 1) - (generationMap.get(b.id) || 1);
+                if (genDiff !== 0) return genDiff;
+                return compareSiblingsOldestToYoungest(a, b);
             });
-
-            // Susun akar dari generasi paling atas (terkecil) ke bawah
-            roots.sort((a, b) => (generationMap.get(a.id) || 1) - (generationMap.get(b.id) || 1));
 
             let currentRootX = 80;
             roots.forEach(root => {
@@ -1815,6 +1917,58 @@
                     });
                     currentRootX += CARD_W + COUPLE_GROUP_GAP;
                 }
+            });
+
+            // Pastikan pasangan bersebelahan dan tidak bertindih dalam setiap generasi tanpa merombak urutan pokok
+            const byGen = new Map();
+            visibleMembers.forEach(m => {
+                const pos = layoutPositions.get(m.id);
+                if (!pos) return;
+                const gen = generationMap.get(m.id) || 1;
+                if (!byGen.has(gen)) byGen.set(gen, []);
+                byGen.get(gen).push({ member: m, pos });
+            });
+
+            byGen.forEach(items => {
+                // Kekalkan urutan subpokok (tua ke muda dari kiri ke kanan) yang sudah disusun oleh placeSubtree
+                items.sort((a, b) => {
+                    if (Math.abs(a.pos.x - b.pos.x) > 0.5) return a.pos.x - b.pos.x;
+                    return compareSiblingsOldestToYoungest(a.member, b.member);
+                });
+                const used = new Set();
+                const orderedGenItems = [];
+
+                items.forEach(item => {
+                    if (used.has(item.member.id)) return;
+                    const pairGroup = [item];
+                    used.add(item.member.id);
+
+                    (item.member.spouses || []).forEach(spId => {
+                        if (used.has(spId)) return;
+                        const spEntry = items.find(x => x.member.id === spId);
+                        if (spEntry) {
+                            pairGroup.push(spEntry);
+                            used.add(spId);
+                        }
+                    });
+
+                    pairGroup.sort((a, b) => compareSpousePairMaleLeft(a.member, b.member));
+                    pairGroup.forEach(p => orderedGenItems.push(p));
+                });
+
+                let cursorX = 80;
+                orderedGenItems.forEach((entry, idx) => {
+                    const prevEntry = idx > 0 ? orderedGenItems[idx - 1] : null;
+                    const isSpouseWithPrev = prevEntry && (prevEntry.member.spouses || []).includes(entry.member.id);
+                    const requiredGap = idx === 0 ? 0 : (isSpouseWithPrev ? SPOUSE_GAP : SIBLING_GAP);
+                    const nextX = idx === 0
+                        ? Math.max(80, entry.pos.x)
+                        : Math.max(entry.pos.x, cursorX + requiredGap);
+
+                    entry.pos.x = nextX;
+                    layoutPositions.set(entry.member.id, entry.pos);
+                    cursorX = nextX + CARD_W;
+                });
             });
         }
 
@@ -1861,6 +2015,7 @@
             return related;
         }
 
+        // Melukis garisan penghubung dan kad ahli keluarga pada kanvas
         function renderTree() {
             computeTreeLayout();
 
@@ -1929,7 +2084,6 @@
                     const x1 = leftPos.x + CARD_W;
                     const x2 = rightPos.x;
 
-                    // Semak status perkahwinan/penceraian bagi garisan pasangan
                     const mRec = (m.marriages && m.marriages[spId]) || {};
                     const spObj = getMember(spId);
                     const spRec = (spObj && spObj.marriages && spObj.marriages[m.id]) || {};
@@ -2012,7 +2166,14 @@
 
                 const endX = childPos.x + CARD_W / 2;
                 const endY = childPos.y;
-                const midY = startY + (endY - startY) * 0.52;
+                const parentBottomY = Math.max(...validParents.map(vp => layoutPositions.get(vp.id).y)) + CARD_H;
+                const availableGap = Math.max(28, endY - parentBottomY);
+                const childIndex = members.findIndex(m => m.id === child.id);
+                const laneOffset = ((childIndex % 7) - 3) * 6;
+                const midY = Math.min(
+                    endY - 12,
+                    Math.max(parentBottomY + 14, parentBottomY + availableGap * 0.5 + laneOffset)
+                );
 
                 const d = `M ${startX} ${startY} L ${startX} ${midY} L ${endX} ${midY} L ${endX} ${endY}`;
                 const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -2263,6 +2424,7 @@
             applyCameraTransform(true);
         }
 
+        // Mengurus seretan kanvas, zum tetikus, dan cubitan dua jari pada skrin sentuh
         function setupCanvasInteractions() {
             const viewport = document.getElementById('canvasViewport');
             let isDragging = false;
@@ -2621,18 +2783,62 @@
             }
         }
 
+        // Menjana pilihan dropdown Bapa & Ibu daripada data ahli sedia ada serta medan perkahwinan
         function renderMarriageInputsInForm(mode, targetMember) {
             const wrapper = document.getElementById('marriageFormWrapper');
             const container = document.getElementById('marriageEntriesContainer');
+            const editParentsWrapper = document.getElementById('editParentsWrapper');
+            const editFatherSelect = document.getElementById('inputEditFather');
+            const editMotherSelect = document.getElementById('inputEditMother');
             const alsoParentWrapper = document.getElementById('alsoAddOtherParentWrapper');
             const alsoParentCheckbox = document.getElementById('inputAlsoAddOtherParent');
             const secondParentFields = document.getElementById('secondParentFields');
-            const secondParentNameLabel = document.getElementById('secondParentNameLabel');
-            const alsoParentLabel = document.getElementById('alsoAddOtherParentLabel');
             const secondParentNameInput = document.getElementById('inputSecondParentName');
             const secondParentNicknameInput = document.getElementById('inputSecondParentNickname');
+            const alsoParentLabel = document.getElementById('alsoAddOtherParentLabel');
+            const secondParentNameLabel = document.getElementById('secondParentNameLabel');
 
             container.innerHTML = '';
+
+            if (editParentsWrapper && editFatherSelect && editMotherSelect) {
+                if (mode === 'edit' && targetMember) {
+                    editParentsWrapper.classList.remove('hidden');
+
+                    const currentParentIds = [...new Set(
+                        (targetMember.parents || [])
+                            .map(String)
+                            .filter(pid => pid !== String(targetMember.id) && Boolean(getMember(pid)))
+                    )];
+
+                    const currentParents = currentParentIds.map(pid => getMember(pid)).filter(Boolean);
+                    let initialFatherId = (currentParents.find(p => p.gender === 'L') || {}).id || '';
+                    let initialMotherId = (currentParents.find(p => p.gender === 'P') || {}).id || '';
+
+                    currentParents.forEach(p => {
+                        if (!initialFatherId && p.id !== initialMotherId) initialFatherId = p.id;
+                        else if (!initialMotherId && p.id !== initialFatherId) initialMotherId = p.id;
+                    });
+
+                    const candidates = members.filter(m => String(m.id) !== String(targetMember.id));
+                    const buildDropdownHtml = (selectedId, roleLabel) => {
+                        let html = `<option value="">-- Tiada (${roleLabel}) --</option>`;
+                        candidates.forEach(cand => {
+                            const gen = generationMap.get(cand.id) || 1;
+                            const genderText = cand.gender === 'P' ? 'Perempuan' : 'Lelaki';
+                            const selAttr = String(cand.id) === String(selectedId) ? 'selected' : '';
+                            html += `<option value="${escapeHtml(String(cand.id))}" ${selAttr}>${escapeHtml(cand.name)} (G${gen} • ${genderText})</option>`;
+                        });
+                        return html;
+                    };
+
+                    editFatherSelect.innerHTML = buildDropdownHtml(initialFatherId, 'Bapa');
+                    editMotherSelect.innerHTML = buildDropdownHtml(initialMotherId, 'Ibu');
+                } else {
+                    editParentsWrapper.classList.add('hidden');
+                    editFatherSelect.innerHTML = '<option value="">-- Tiada --</option>';
+                    editMotherSelect.innerHTML = '<option value="">-- Tiada --</option>';
+                }
+            }
 
             if (alsoParentWrapper && alsoParentCheckbox && secondParentFields) {
                 alsoParentCheckbox.checked = false;
@@ -2786,6 +2992,7 @@
             document.getElementById('memberModal').classList.add('hidden');
         }
 
+        // Menyimpan perubahan atau penambahan ahli baharu
         function handleMemberFormSubmit(e) {
             e.preventDefault();
             const mode = document.getElementById('formMode').value;
@@ -2852,6 +3059,13 @@
                         sp.marriages[targetMember.id] = { ...marriageInputs[spId] };
                     }
                 });
+
+                const fatherVal = String(document.getElementById('inputEditFather')?.value || '').trim();
+                const motherVal = String(document.getElementById('inputEditMother')?.value || '').trim();
+                const chosenParentIds = [...new Set([fatherVal, motherVal].filter(pid => pid && pid !== String(targetMember.id) && Boolean(getMember(pid))))].slice(0, 2);
+                targetMember.parents = chosenParentIds;
+
+                repairBidirectionalRelationships();
 
                 const autoUpdated = status === 'deceased' ? syncSpousesOnDeath(targetMember) : [];
                 saveToStorage();
@@ -2945,8 +3159,6 @@
                         .filter(pid => pid !== String(targetMember.id) && Boolean(getMember(pid)))
                 )];
 
-                // Jika ahli sudah mempunyai seorang ibu/bapa tetapi dia sendiri mempunyai pasangan,
-                // pastikan pasangan ibu/bapa tersebut juga dipautkan sebagai ibu/bapa kedua
                 if (existingParentIds.length === 1) {
                     const firstParent = getMember(existingParentIds[0]);
                     if (firstParent && Array.isArray(firstParent.spouses)) {
