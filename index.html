@@ -709,6 +709,40 @@
             }
         }
 
+        /**
+         * Memastikan semua rujukan id dalam parents, spouses, dan marriages
+         * sepadan dengan id rekod semasa selepas penyelarasan dengan awan.
+         */
+        function remapMemberReferences(idMap) {
+            if (!idMap || idMap.size === 0) return;
+
+            const translateId = (rawId) => {
+                const key = String(rawId);
+                return idMap.has(key) ? idMap.get(key) : key;
+            };
+
+            members.forEach(m => {
+                if (Array.isArray(m.parents)) {
+                    m.parents = [...new Set(m.parents.map(translateId))];
+                }
+                if (Array.isArray(m.spouses)) {
+                    m.spouses = [...new Set(m.spouses.map(translateId))];
+                }
+                if (m.marriages && typeof m.marriages === 'object') {
+                    const nextMarriages = {};
+                    Object.keys(m.marriages).forEach(spKey => {
+                        const mappedSpKey = translateId(spKey);
+                        nextMarriages[mappedSpKey] = { ...m.marriages[spKey] };
+                    });
+                    m.marriages = nextMarriages;
+                }
+            });
+
+            if (selectedMemberId && idMap.has(String(selectedMemberId))) {
+                selectedMemberId = idMap.get(String(selectedMemberId));
+            }
+        }
+
         async function pushMembersToCloud(explicitNotify = false) {
             if (!cloudReady || !supabaseClient) return false;
             setCloudStatus('syncing', 'Menyimpan...');
@@ -749,36 +783,34 @@
 
                 const rowsToUpdate = [];
                 const rowsToInsert = [];
+                const idTranslationMap = new Map();
 
                 members.forEach(m => {
                     const logicalId = String(m.id);
                     const matchedRowId = existingByMemberId.get(logicalId);
                     if (matchedRowId !== undefined && matchedRowId !== null) {
+                        const finalIdStr = String(matchedRowId);
+                        if (finalIdStr !== logicalId) {
+                            idTranslationMap.set(logicalId, finalIdStr);
+                        }
                         rowsToUpdate.push({
                             id: matchedRowId,
-                            payload: m,
+                            payload: { ...m, id: finalIdStr },
                             updated_at: nowIso
                         });
                     } else if (/^\d+$/.test(logicalId) && !existingIntIds.has(logicalId)) {
                         rowsToInsert.push({
                             id: Number(logicalId),
-                            payload: m,
+                            payload: { ...m, id: logicalId },
                             updated_at: nowIso
                         });
                     } else {
                         rowsToInsert.push({
-                            payload: m,
+                            payload: { ...m, id: logicalId },
                             updated_at: nowIso
                         });
                     }
                 });
-
-                if (rowsToUpdate.length > 0) {
-                    const { error: updErr } = await supabaseClient
-                        .from(SUPABASE_TABLE)
-                        .upsert(rowsToUpdate, { onConflict: 'id' });
-                    if (updErr) throw updErr;
-                }
 
                 if (rowsToInsert.length > 0) {
                     const { data: insertedRows, error: insErr } = await supabaseClient
@@ -789,19 +821,64 @@
 
                     if (Array.isArray(insertedRows) && insertedRows.length === rowsToInsert.length) {
                         insertedRows.forEach((insRow, idx) => {
-                            const targetMember = rowsToInsert[idx]?.payload;
-                            if (targetMember && insRow && insRow.id !== undefined) {
-                                const mem = getMember(targetMember.id);
-                                if (mem) {
-                                    mem.id = String(insRow.id);
+                            const origMember = rowsToInsert[idx]?.payload;
+                            if (origMember && insRow && insRow.id !== undefined) {
+                                const oldId = String(origMember.id);
+                                const newId = String(insRow.id);
+                                if (oldId !== newId) {
+                                    idTranslationMap.set(oldId, newId);
                                 }
                             }
                         });
-                        try {
-                            localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
-                        } catch (_) {}
                     }
                 }
+
+                if (idTranslationMap.size > 0) {
+                    remapMemberReferences(idTranslationMap);
+                    members.forEach(m => {
+                        if (idTranslationMap.has(String(m.id))) {
+                            m.id = idTranslationMap.get(String(m.id));
+                        }
+                    });
+                }
+
+                if (rowsToUpdate.length > 0) {
+                    const refreshedUpdates = rowsToUpdate.map(item => {
+                        const currentMem = getMember(String(item.id)) || item.payload;
+                        return {
+                            id: item.id,
+                            payload: { ...currentMem, id: String(item.id) },
+                            updated_at: nowIso
+                        };
+                    });
+                    const { error: updErr } = await supabaseClient
+                        .from(SUPABASE_TABLE)
+                        .upsert(refreshedUpdates, { onConflict: 'id' });
+                    if (updErr) throw updErr;
+                }
+
+                if (idTranslationMap.size > 0 && rowsToInsert.length > 0) {
+                    const newlyInsertedUpdates = [];
+                    idTranslationMap.forEach((newId, oldId) => {
+                        const mem = getMember(newId);
+                        if (mem) {
+                            newlyInsertedUpdates.push({
+                                id: /^\d+$/.test(newId) ? Number(newId) : newId,
+                                payload: { ...mem, id: newId },
+                                updated_at: nowIso
+                            });
+                        }
+                    });
+                    if (newlyInsertedUpdates.length > 0) {
+                        await supabaseClient
+                            .from(SUPABASE_TABLE)
+                            .upsert(newlyInsertedUpdates, { onConflict: 'id' });
+                    }
+                }
+
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+                } catch (_) {}
 
                 setCloudStatus('connected', 'Awan Aktif');
                 if (explicitNotify) {
@@ -842,7 +919,7 @@
                     const cloudMembers = data
                         .map(row => {
                             const p = row.payload && typeof row.payload === 'object' ? row.payload : {};
-                            return normalizeMemberRecord({ ...p, id: p.id || row.id });
+                            return normalizeMemberRecord({ ...p, id: String(row.id) });
                         })
                         .filter(Boolean);
 
@@ -1069,7 +1146,9 @@
         }
 
         function getMember(id) {
-            return members.find(m => m.id === id) || null;
+            if (id === null || id === undefined) return null;
+            const targetKey = String(id);
+            return members.find(m => String(m.id) === targetKey) || null;
         }
 
         function getInitials(name) {
@@ -1098,8 +1177,8 @@
             let birthDate = raw.birthDate || (raw.birthYear ? `${raw.birthYear}-01-01` : '');
             let deathDate = raw.deathDate || (raw.deathYear ? `${raw.deathYear}-01-01` : '');
             const status = raw.status === 'deceased' ? 'deceased' : 'alive';
-            const spouses = Array.isArray(raw.spouses) ? [...new Set(raw.spouses)] : [];
-            const parents = Array.isArray(raw.parents) ? [...new Set(raw.parents)] : [];
+            const spouses = Array.isArray(raw.spouses) ? [...new Set(raw.spouses.map(String))] : [];
+            const parents = Array.isArray(raw.parents) ? [...new Set(raw.parents.map(String))] : [];
             let maritalStatus = raw.maritalStatus || '';
             if (!MARITAL_STATUS_LIST.includes(maritalStatus)) {
                 maritalStatus = spouses.length > 0 ? 'Berkahwin' : 'Bujang';
@@ -1108,7 +1187,7 @@
             if (raw.marriages && typeof raw.marriages === 'object') {
                 Object.keys(raw.marriages).forEach(spId => {
                     const rec = raw.marriages[spId] || {};
-                    marriages[spId] = {
+                    marriages[String(spId)] = {
                         marriageDate: rec.marriageDate || '',
                         divorceDate: rec.divorceDate || ''
                     };
@@ -1116,7 +1195,7 @@
             }
 
             return {
-                id: raw.id || ('m_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+                id: String(raw.id || ('m_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6))),
                 name: (raw.name || 'Tanpa Nama').trim(),
                 nickname: (raw.nickname || '').trim(),
                 gender,
@@ -1236,22 +1315,24 @@
             const visiting = new Set();
 
             function getDepth(id) {
-                if (generationMap.has(id)) return generationMap.get(id);
-                if (visiting.has(id)) return 1;
-                visiting.add(id);
-                const m = getMember(id);
+                const key = String(id);
+                if (generationMap.has(key)) return generationMap.get(key);
+                if (visiting.has(key)) return 1;
+                visiting.add(key);
+                const m = getMember(key);
                 if (!m || !m.parents || m.parents.length === 0) {
-                    visiting.delete(id);
-                    generationMap.set(id, 1);
+                    visiting.delete(key);
+                    generationMap.set(key, 1);
                     return 1;
                 }
                 let maxParentGen = 0;
                 m.parents.forEach(pid => {
-                    if (getMember(pid)) maxParentGen = Math.max(maxParentGen, getDepth(pid));
+                    const pKey = String(pid);
+                    if (getMember(pKey)) maxParentGen = Math.max(maxParentGen, getDepth(pKey));
                 });
                 const myGen = maxParentGen + 1;
-                visiting.delete(id);
-                generationMap.set(id, myGen);
+                visiting.delete(key);
+                generationMap.set(key, myGen);
                 return myGen;
             }
 
@@ -1267,19 +1348,23 @@
             const units = [];
 
             function buildUnitTree(primaryId, genLevel) {
-                placed.add(primaryId);
-                const primary = getMember(primaryId);
-                const partnerIds = (primary.spouses || []).filter(sid => getMember(sid) && !placed.has(sid));
+                const pKey = String(primaryId);
+                placed.add(pKey);
+                const primary = getMember(pKey);
+                const partnerIds = (primary.spouses || [])
+                    .map(String)
+                    .filter(sid => getMember(sid) && !placed.has(sid));
                 partnerIds.forEach(sid => placed.add(sid));
 
-                const unitMemberIds = [primaryId, ...partnerIds];
+                const unitMemberIds = [pKey, ...partnerIds];
                 const unitOwnWidth = unitMemberIds.length * CARD_W + (unitMemberIds.length - 1) * SPOUSE_GAP;
 
                 let childCandidates = [];
                 if (!primary.collapsed) {
                     members.forEach(candidate => {
-                        if (placed.has(candidate.id)) return;
-                        if ((candidate.parents || []).some(pid => unitMemberIds.includes(pid))) {
+                        const cKey = String(candidate.id);
+                        if (placed.has(cKey)) return;
+                        if ((candidate.parents || []).some(pid => unitMemberIds.includes(String(pid)))) {
                             childCandidates.push(candidate);
                         }
                     });
@@ -1288,7 +1373,8 @@
                 childCandidates.sort((a, b) => (a.birthDate || '9999').localeCompare(b.birthDate || '9999'));
                 const childSubtrees = [];
                 childCandidates.forEach(ch => {
-                    if (!placed.has(ch.id)) childSubtrees.push(buildUnitTree(ch.id, genLevel + 1));
+                    const cKey = String(ch.id);
+                    if (!placed.has(cKey)) childSubtrees.push(buildUnitTree(cKey, genLevel + 1));
                 });
 
                 const childrenTotalWidth = childSubtrees.length > 0
@@ -1296,7 +1382,7 @@
                     : 0;
 
                 const node = {
-                    primaryId,
+                    primaryId: pKey,
                     unitMemberIds,
                     unitOwnWidth,
                     genLevel,
@@ -1321,10 +1407,12 @@
             roots.sort((a, b) => (a.birthDate || '9999').localeCompare(b.birthDate || '9999'));
             const rootTrees = [];
             roots.forEach(r => {
-                if (!placed.has(r.id)) rootTrees.push(buildUnitTree(r.id, generationMap.get(r.id) || 1));
+                const rKey = String(r.id);
+                if (!placed.has(rKey)) rootTrees.push(buildUnitTree(rKey, generationMap.get(rKey) || 1));
             });
             members.forEach(m => {
-                if (!placed.has(m.id)) rootTrees.push(buildUnitTree(m.id, generationMap.get(m.id) || 1));
+                const mKey = String(m.id);
+                if (!placed.has(mKey)) rootTrees.push(buildUnitTree(mKey, generationMap.get(mKey) || 1));
             });
 
             function assignCoordinates(unitNode, leftX) {
@@ -1333,10 +1421,11 @@
                 const y = (unitNode.genLevel - 1) * (CARD_H + LEVEL_GAP_Y) + 60;
 
                 unitNode.unitMemberIds.forEach((mid, idx) => {
-                    layoutPositions.set(mid, {
+                    const mKey = String(mid);
+                    layoutPositions.set(mKey, {
                         x: startCardsX + idx * (CARD_W + SPOUSE_GAP),
                         y,
-                        gen: generationMap.get(mid) || unitNode.genLevel
+                        gen: generationMap.get(mKey) || unitNode.genLevel
                     });
                 });
 
@@ -1427,18 +1516,20 @@
             let svgHtml = '';
 
             members.forEach(m => {
-                const posA = layoutPositions.get(m.id);
+                const mKey = String(m.id);
+                const posA = layoutPositions.get(mKey);
                 if (!posA) return;
-                (m.spouses || []).forEach(spId => {
-                    const pairKey = [m.id, spId].sort().join('--');
+                (m.spouses || []).forEach(rawSpId => {
+                    const spId = String(rawSpId);
+                    const pairKey = [mKey, spId].sort().join('--');
                     if (drawnSpousePairs.has(pairKey)) return;
                     const posB = layoutPositions.get(spId);
                     if (!posB) return;
                     drawnSpousePairs.add(pairKey);
 
-                    const recA = (m.marriages && m.marriages[spId]) || {};
+                    const recA = (m.marriages && (m.marriages[spId] || m.marriages[Number(spId)])) || {};
                     const spObj = getMember(spId);
-                    const recB = (spObj && spObj.marriages && spObj.marriages[m.id]) || {};
+                    const recB = (spObj && spObj.marriages && (spObj.marriages[mKey] || spObj.marriages[Number(mKey)])) || {};
                     const isDivorced = Boolean(recA.divorceDate || recB.divorceDate);
                     const leftPos = posA.x < posB.x ? posA : posB;
                     const rightPos = posA.x < posB.x ? posB : posA;
@@ -1454,17 +1545,20 @@
                         const symbol = isDivorced ? '✕' : '♥';
                         const textColor = isDivorced ? '#64748b' : '#d97706';
                         svgHtml += `
-                            <circle cx="${cx}" cy="${yMid}" r="9" fill="${badgeBg}" stroke="${badgeStroke}" stroke-width="1.5" />
-                            <text x="${cx}" y="${yMid + 3.5}" text-anchor="middle" font-size="10" font-weight="bold" fill="${textColor}">${symbol}</text>
+                            <g class="spouse-badge">
+                                <circle cx="${cx}" cy="${yMid}" r="10" fill="${badgeBg}" stroke="${badgeStroke}" stroke-width="1.6" />
+                                <text x="${cx}" y="${yMid + 3.5}" text-anchor="middle" font-size="10.5" font-weight="bold" fill="${textColor}">${symbol}</text>
+                            </g>
                         `;
                     }
                 });
             });
 
             members.forEach(child => {
-                const childPos = layoutPositions.get(child.id);
+                const childKey = String(child.id);
+                const childPos = layoutPositions.get(childKey);
                 if (!childPos) return;
-                const validParents = (child.parents || []).filter(pid => layoutPositions.has(pid));
+                const validParents = [...new Set((child.parents || []).map(String))].filter(pid => layoutPositions.has(pid));
                 if (validParents.length === 0) return;
 
                 let startX, startY;
@@ -1475,7 +1569,7 @@
                         const leftP = p1.x < p2.x ? p1 : p2;
                         const rightP = p1.x < p2.x ? p2 : p1;
                         startX = (leftP.x + CARD_W + rightP.x) / 2;
-                        startY = leftP.y + CARD_H / 2 + 9;
+                        startY = leftP.y + CARD_H / 2 + 10;
                     } else {
                         startX = p1.x + CARD_W / 2;
                         startY = p1.y + CARD_H;
@@ -1488,7 +1582,7 @@
 
                 const endX = childPos.x + CARD_W / 2;
                 const endY = childPos.y;
-                const midY = endY - LEVEL_GAP_Y * 0.42;
+                const midY = startY + (endY - startY) * 0.5;
                 const radius = Math.min(14, Math.abs(endX - startX) / 2, Math.abs(endY - midY) / 2);
 
                 let d = Math.abs(endX - startX) < 2
@@ -1502,7 +1596,7 @@
                         `L ${endX} ${endY}`
                     ].join(' ');
 
-                const isLineageLink = selectedMemberId && lineageSet.has(child.id) && validParents.some(pid => lineageSet.has(pid));
+                const isLineageLink = selectedMemberId && lineageSet.has(childKey) && validParents.some(pid => lineageSet.has(pid));
                 let linkClasses = 'tree-link';
                 if (child.isAdopted) linkClasses += ' adopted-link';
                 if (isLineageLink) linkClasses += ' highlighted';
@@ -1753,6 +1847,26 @@
             let isDragging = false;
             let startX = 0, startY = 0, movedDistance = 0;
 
+            // Keadaan sentuhan (pan 1 jari & pinch-to-zoom 2 jari) untuk skrin telefon/tablet
+            let isTouching = false;
+            let isPinching = false;
+            let touchStartX = 0, touchStartY = 0;
+            let pinchStartDistance = 0;
+            let pinchStartScale = 1;
+            let pinchStartCenter = { x: 0, y: 0 };
+            let pinchStartCamera = { x: 0, y: 0 };
+
+            function getTouchDistance(t1, t2) {
+                return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+            }
+
+            function getTouchCenter(t1, t2, rect) {
+                return {
+                    x: ((t1.clientX + t2.clientX) / 2) - rect.left,
+                    y: ((t1.clientY + t2.clientY) / 2) - rect.top
+                };
+            }
+
             viewport.addEventListener('mousedown', (e) => {
                 if (e.button !== 0 || e.target.closest('.member-card')) return;
                 isDragging = true;
@@ -1772,6 +1886,80 @@
             });
 
             window.addEventListener('mouseup', () => { isDragging = false; });
+
+            viewport.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 2) {
+                    // Mulakan pinch-to-zoom dua jari
+                    e.preventDefault();
+                    isPinching = true;
+                    isTouching = false;
+                    const rect = viewport.getBoundingClientRect();
+                    pinchStartDistance = Math.max(getTouchDistance(e.touches[0], e.touches[1]), 10);
+                    pinchStartScale = camera.scale;
+                    pinchStartCenter = getTouchCenter(e.touches[0], e.touches[1], rect);
+                    pinchStartCamera = { x: camera.x, y: camera.y };
+                } else if (e.touches.length === 1) {
+                    if (e.target.closest('.member-card') || e.target.closest('.collapse-branch-btn')) {
+                        isTouching = false;
+                        return;
+                    }
+                    isPinching = false;
+                    isTouching = true;
+                    movedDistance = 0;
+                    touchStartX = e.touches[0].clientX - camera.x;
+                    touchStartY = e.touches[0].clientY - camera.y;
+                }
+            }, { passive: false });
+
+            viewport.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 2) {
+                    e.preventDefault();
+                    if (!isPinching) {
+                        const rect = viewport.getBoundingClientRect();
+                        isPinching = true;
+                        isTouching = false;
+                        pinchStartDistance = Math.max(getTouchDistance(e.touches[0], e.touches[1]), 10);
+                        pinchStartScale = camera.scale;
+                        pinchStartCenter = getTouchCenter(e.touches[0], e.touches[1], rect);
+                        pinchStartCamera = { x: camera.x, y: camera.y };
+                    }
+                    const rect = viewport.getBoundingClientRect();
+                    const currentDistance = Math.max(getTouchDistance(e.touches[0], e.touches[1]), 10);
+                    const currentCenter = getTouchCenter(e.touches[0], e.touches[1], rect);
+                    const scaleRatio = currentDistance / pinchStartDistance;
+                    const newScale = Math.min(Math.max(pinchStartScale * scaleRatio, 0.25), 2.2);
+
+                    // Kekalkan titik tengah cubitan supaya zum terasa semula jadi
+                    const worldX = (pinchStartCenter.x - pinchStartCamera.x) / pinchStartScale;
+                    const worldY = (pinchStartCenter.y - pinchStartCamera.y) / pinchStartScale;
+                    camera.scale = newScale;
+                    camera.x = currentCenter.x - worldX * newScale;
+                    camera.y = currentCenter.y - worldY * newScale;
+                    movedDistance = 12;
+                    applyCameraTransform(false);
+                } else if (e.touches.length === 1 && isTouching && !isPinching) {
+                    e.preventDefault();
+                    const nextX = e.touches[0].clientX - touchStartX;
+                    const nextY = e.touches[0].clientY - touchStartY;
+                    movedDistance += Math.hypot(nextX - camera.x, nextY - camera.y);
+                    camera.x = nextX;
+                    camera.y = nextY;
+                    applyCameraTransform(false);
+                }
+            }, { passive: false });
+
+            viewport.addEventListener('touchend', (e) => {
+                if (e.touches.length === 1 && isPinching) {
+                    // Beralih semula ke seretan 1 jari jika sebelah jari diangkat
+                    isPinching = false;
+                    isTouching = true;
+                    touchStartX = e.touches[0].clientX - camera.x;
+                    touchStartY = e.touches[0].clientY - camera.y;
+                } else if (e.touches.length === 0) {
+                    isPinching = false;
+                    isTouching = false;
+                }
+            }, { passive: false });
 
             viewport.addEventListener('click', (e) => {
                 if (movedDistance > 6) return;
@@ -1801,12 +1989,12 @@
         function selectMember(memberId, centerCamera = true) {
             const m = getMember(memberId);
             if (!m) return;
-            selectedMemberId = memberId;
+            selectedMemberId = m.id;
             activeGenerationFilter = null;
             renderTree();
             populateProfileDrawer(m);
             openProfileDrawer();
-            if (centerCamera) focusCameraOnMember(memberId);
+            if (centerCamera) focusCameraOnMember(m.id);
         }
 
         function openProfileDrawer() {
@@ -2192,6 +2380,7 @@
             });
 
             if (mode === 'edit' && targetMember) {
+                const previousPhoto = targetMember.photo || '';
                 targetMember.name = name;
                 targetMember.nickname = document.getElementById('inputNickname').value.trim();
                 targetMember.gender = gender;
@@ -2221,6 +2410,14 @@
                 saveToStorage();
                 closeMemberModal();
                 selectMember(targetMember.id, false);
+
+                if (previousPhoto && previousPhoto !== photo) {
+                    const stillUsed = members.some(m => m.id !== targetMember.id && m.photo === previousPhoto);
+                    if (!stillUsed) {
+                        deleteAvatarsFromSupabaseStorage([previousPhoto]);
+                    }
+                }
+
                 showToast(autoUpdated.length > 0 ? `Maklumat dikemaskini. Status pasangan: ${autoUpdated.join(', ')}.` : `Maklumat ${targetMember.name} berjaya dikemaskini.`);
                 return;
             }
@@ -2289,7 +2486,7 @@
             closeMemberModal();
             renderTree();
             if (wasFirstMember) fitTreeToScreen(true);
-            selectMember(newId, !wasFirstMember);
+            selectMember(newMember.id, !wasFirstMember);
             showToast(autoUpdated.length > 0 ? `${newMember.name} ditambah. Status pasangan: ${autoUpdated.join(', ')}.` : `${newMember.name} telah ditambah ke dalam salasilah.`);
         }
 
