@@ -624,13 +624,24 @@
                         </div>
                     </div>
 
-                    <div id="alsoAddOtherParentWrapper" class="hidden sm:col-span-2 bg-indigo-50/70 p-3.5 rounded-2xl border border-indigo-200/90 space-y-2.5">
-                        <label class="flex items-start gap-2.5 cursor-pointer">
-                            <input id="inputAlsoAddOtherParent" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-indigo-300 text-indigo-700 focus:ring-indigo-500">
-                            <div>
-                                <span id="alsoAddOtherParentLabel" class="block text-xs font-bold text-indigo-950 uppercase tracking-wide">Tambah Ibu / Bapa Kedua Sekaligus</span>
-                                <span class="block text-[11px] text-slate-600 mt-0.5">Isi nama pasangan ibu/bapa di bawah supaya kedua-dua ibu dan bapa terus muncul pada generasi atas.</span>
+                    <!-- Dropdown Pilih Pasangan Daripada Data Sedia Ada -->
+                    <div id="editSpousesWrapper" class="hidden sm:col-span-2 bg-amber-50/70 p-4 rounded-2xl border border-amber-200/90 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="heart-handshake" class="w-4 h-4 text-amber-700"></i>
+                                <h4 class="text-xs font-bold text-amber-950 uppercase tracking-wide">Pilih Pasangan (Data Sedia Ada)</h4>
                             </div>
+                            <button type="button" id="addSpouseSelectRowBtn" class="text-[11px] font-bold text-amber-800 hover:text-amber-950 bg-white hover:bg-amber-100/70 border border-amber-300/80 px-2.5 py-1 rounded-lg transition-colors">
+                                + Tambah Pasangan
+                            </button>
+                        </div>
+                        <div id="editSpousesList" class="space-y-2.5"></div>
+                    </div>
+
+                    <div id="alsoAddOtherParentWrapper" class="hidden sm:col-span-2 bg-indigo-50/70 p-3.5 rounded-2xl border border-indigo-200/80 space-y-2.5">
+                        <label class="flex items-center gap-2.5 cursor-pointer">
+                            <input id="inputAlsoAddOtherParent" type="checkbox" class="w-4 h-4 rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500">
+                            <span id="alsoAddOtherParentLabel" class="text-xs font-bold text-indigo-950">Tambah Pasangan Sekaligus</span>
                         </label>
                         <div id="secondParentFields" class="hidden pt-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <div>
@@ -810,9 +821,9 @@
         const CARD_W = 236;
         const CARD_H = 122;
         const SPOUSE_GAP = 48;
-        const SIBLING_GAP = 54;
-        const COUPLE_GROUP_GAP = 76;
-        const LEVEL_HEIGHT = 240;
+        const SIBLING_GAP = 36;
+        const COUPLE_GROUP_GAP = 64;
+        const LEVEL_HEIGHT = 220;
         const COLLAPSE_BTN_OFFSET = 14;
 
         let members = [];
@@ -1831,7 +1842,7 @@
                 }
 
                 let childrenTotalW = 0;
-                const dynamicSiblingGap = childIds.length >= 6 ? SIBLING_GAP + 16 : SIBLING_GAP;
+                const dynamicSiblingGap = SIBLING_GAP;
                 childIds.forEach((cid, idx) => {
                     childrenTotalW += measureSubtreeWidth(cid, nextTrail);
                     if (idx < childIds.length - 1) childrenTotalW += dynamicSiblingGap;
@@ -1862,7 +1873,7 @@
                 });
 
                 let childrenTotalW = 0;
-                const dynamicSiblingGap = childIds.length >= 6 ? SIBLING_GAP + 16 : SIBLING_GAP;
+                const dynamicSiblingGap = SIBLING_GAP;
                 childIds.forEach((cid, idx) => {
                     childrenTotalW += measureSubtreeWidth(cid, nextTrail);
                     if (idx < childIds.length - 1) childrenTotalW += dynamicSiblingGap;
@@ -1929,6 +1940,26 @@
                 byGen.get(gen).push({ member: m, pos });
             });
 
+            // Kira pusat mendatar purata bagi anak-anak di bawah sesuatu unit agar blok keluarga lebih seimbang
+            const unitChildrenCenterX = new Map();
+            visibleMembers.forEach(m => {
+                const unit = getUnitMembers(m.id);
+                if (unit.length === 0) return;
+                const unitKey = unit.map(u => u.id).join('+');
+                if (unitChildrenCenterX.has(unitKey)) return;
+
+                const childIds = getUnitChildren(unit);
+                const childCenters = childIds
+                    .map(cid => layoutPositions.get(cid))
+                    .filter(Boolean)
+                    .map(cPos => cPos.x + CARD_W / 2);
+
+                if (childCenters.length > 0) {
+                    const avgCenter = childCenters.reduce((sum, val) => sum + val, 0) / childCenters.length;
+                    unitChildrenCenterX.set(unitKey, avgCenter);
+                }
+            });
+
             byGen.forEach(items => {
                 // Kekalkan urutan subpokok (tua ke muda dari kiri ke kanan) yang sudah disusun oleh placeSubtree
                 items.sort((a, b) => {
@@ -1936,7 +1967,7 @@
                     return compareSiblingsOldestToYoungest(a.member, b.member);
                 });
                 const used = new Set();
-                const orderedGenItems = [];
+                const coupleGroups = [];
 
                 items.forEach(item => {
                     if (used.has(item.member.id)) return;
@@ -1953,21 +1984,38 @@
                     });
 
                     pairGroup.sort((a, b) => compareSpousePairMaleLeft(a.member, b.member));
-                    pairGroup.forEach(p => orderedGenItems.push(p));
+                    coupleGroups.push(pairGroup);
                 });
 
+                // Susun kumpulan secara berurutan dari kiri ke kanan sambil menjarakkan blok dengan kemas
                 let cursorX = 80;
-                orderedGenItems.forEach((entry, idx) => {
-                    const prevEntry = idx > 0 ? orderedGenItems[idx - 1] : null;
-                    const isSpouseWithPrev = prevEntry && (prevEntry.member.spouses || []).includes(entry.member.id);
-                    const requiredGap = idx === 0 ? 0 : (isSpouseWithPrev ? SPOUSE_GAP : SIBLING_GAP);
-                    const nextX = idx === 0
-                        ? Math.max(80, entry.pos.x)
-                        : Math.max(entry.pos.x, cursorX + requiredGap);
+                coupleGroups.forEach((group, gIdx) => {
+                    const groupW = group.length * CARD_W + (group.length - 1) * SPOUSE_GAP;
+                    const rawStartX = Math.min(...group.map(g => g.pos.x));
 
-                    entry.pos.x = nextX;
-                    layoutPositions.set(entry.member.id, entry.pos);
-                    cursorX = nextX + CARD_W;
+                    // Jika kumpulan ini mempunyai anak di bawah dan tidak melanggar urutan kiri-ke-kanan, selaraskan secara berpusat
+                    const groupUnitKey = group.map(g => g.member.id).join('+');
+                    const childCenter = unitChildrenCenterX.get(groupUnitKey);
+                    let desiredStartX = rawStartX;
+                    if (typeof childCenter === 'number') {
+                        const centeredStartX = childCenter - groupW / 2;
+                        // Hanya tarik ke kanan atau sedikit ke kiri jika ruang mengizinkan tanpa merampas kedudukan kumpulan sebelumnya
+                        const minAllowedX = gIdx === 0 ? 80 : cursorX + COUPLE_GROUP_GAP;
+                        if (centeredStartX >= rawStartX - 48) {
+                            desiredStartX = Math.max(minAllowedX, centeredStartX);
+                        }
+                    }
+
+                    const minAllowedX = gIdx === 0 ? 80 : cursorX + COUPLE_GROUP_GAP;
+                    const finalStartX = Math.max(minAllowedX, desiredStartX);
+
+                    group.forEach((entry, idx) => {
+                        const nextX = finalStartX + idx * (CARD_W + SPOUSE_GAP);
+                        entry.pos.x = nextX;
+                        layoutPositions.set(entry.member.id, entry.pos);
+                    });
+
+                    cursorX = finalStartX + groupW;
                 });
             });
         }
@@ -2167,12 +2215,10 @@
                 const endX = childPos.x + CARD_W / 2;
                 const endY = childPos.y;
                 const parentBottomY = Math.max(...validParents.map(vp => layoutPositions.get(vp.id).y)) + CARD_H;
-                const availableGap = Math.max(28, endY - parentBottomY);
-                const childIndex = members.findIndex(m => m.id === child.id);
-                const laneOffset = ((childIndex % 7) - 3) * 6;
+                const availableGap = Math.max(24, endY - parentBottomY);
                 const midY = Math.min(
-                    endY - 12,
-                    Math.max(parentBottomY + 14, parentBottomY + availableGap * 0.5 + laneOffset)
+                    endY - 14,
+                    Math.max(parentBottomY + 16, parentBottomY + availableGap * 0.45)
                 );
 
                 const d = `M ${startX} ${startY} L ${startX} ${midY} L ${endX} ${midY} L ${endX} ${endY}`;
@@ -2725,71 +2771,77 @@
             const gender = document.getElementById('inputGender').value;
             const status = document.getElementById('inputStatus').value;
             const honorific = getDeceasedHonorific(gender);
-
-            const deceasedOption = document.getElementById('deceasedOptionLabel');
-            if (deceasedOption) deceasedOption.textContent = `${honorific} (Telah Meninggal Dunia)`;
-
+            const deceasedOpt = document.getElementById('deceasedOptionLabel');
             const previewBadge = document.getElementById('deceasedHonorificPreview');
-            if (previewBadge) previewBadge.textContent = `Status: ${honorific}`;
-
+            const deathWrapper = document.getElementById('deathDateWrapper');
             const maritalSelect = document.getElementById('inputMaritalStatus');
             const maritalHint = document.getElementById('maritalDisabledHint');
-            const deathWrapper = document.getElementById('deathDateWrapper');
 
-            if (status === 'deceased') {
-                deathWrapper.classList.remove('hidden');
-                if (maritalSelect) maritalSelect.disabled = true;
-                if (maritalHint) maritalHint.classList.remove('hidden');
-            } else {
-                deathWrapper.classList.add('hidden');
-                if (maritalSelect) maritalSelect.disabled = false;
-                if (maritalHint) maritalHint.classList.add('hidden');
+            if (deceasedOpt) {
+                deceasedOpt.textContent = `${honorific} (Meninggal Dunia)`;
+            }
+            if (previewBadge) {
+                previewBadge.textContent = `Status: ${honorific}`;
+            }
+            if (deathWrapper) {
+                deathWrapper.classList.toggle('hidden', status !== 'deceased');
+            }
+            if (maritalSelect) {
+                const isDeceased = status === 'deceased';
+                maritalSelect.disabled = isDeceased;
+                if (maritalHint) {
+                    maritalHint.classList.toggle('hidden', !isDeceased);
+                }
             }
         }
 
-        function syncSpousesOnDeath(deceasedMember) {
-            const updatedSpouses = [];
-            if (!deceasedMember || deceasedMember.status !== 'deceased') return updatedSpouses;
-            (deceasedMember.spouses || []).forEach(spId => {
-                const sp = getMember(spId);
-                if (!sp || sp.status !== 'alive') return;
-                const recA = (deceasedMember.marriages && deceasedMember.marriages[sp.id]) || {};
-                const recB = (sp.marriages && sp.marriages[deceasedMember.id]) || {};
-                if (recA.divorceDate || recB.divorceDate) return;
-                const nextStatus = sp.gender === 'P' ? 'Balu' : 'Duda';
-                if (sp.maritalStatus !== nextStatus) {
-                    sp.maritalStatus = nextStatus;
-                    updatedSpouses.push(`${sp.name} → ${nextStatus}`);
+        // Menjana pilihan dropdown Bapa, Ibu & Pasangan daripada data ahli sedia ada serta medan perkahwinan
+        function buildSpouseSelectRowElement(targetMemberId, selectedSpId = '') {
+            const listEl = document.getElementById('editSpousesList');
+            const row = document.createElement('div');
+            row.className = 'flex items-center gap-2 edit-spouse-row';
+
+            const sel = document.createElement('select');
+            sel.className = 'edit-spouse-select flex-1 px-3 py-2 rounded-xl border border-slate-300 focus:border-amber-600 outline-none text-xs bg-white';
+
+            const candidates = members.filter(m => String(m.id) !== String(targetMemberId));
+            let optsHtml = '<option value="">-- Pilih Pasangan --</option>';
+            candidates.forEach(cand => {
+                const gen = generationMap.get(cand.id) || 1;
+                const genderText = cand.gender === 'P' ? 'Perempuan' : 'Lelaki';
+                const selAttr = String(cand.id) === String(selectedSpId) ? 'selected' : '';
+                optsHtml += `<option value="${escapeHtml(String(cand.id))}" ${selAttr}>${escapeHtml(cand.name)} (G${gen} • ${genderText})</option>`;
+            });
+            sel.innerHTML = optsHtml;
+
+            const rmBtn = document.createElement('button');
+            rmBtn.type = 'button';
+            rmBtn.title = 'Buang pasangan ini';
+            rmBtn.className = 'p-2 rounded-xl bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 transition-colors shrink-0';
+            rmBtn.innerHTML = '<i data-lucide="x" class="w-3.5 h-3.5"></i>';
+            rmBtn.addEventListener('click', (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                row.remove();
+                if (listEl && listEl.children.length === 0) {
+                    listEl.appendChild(buildSpouseSelectRowElement(targetMemberId, ''));
+                    lucide.createIcons();
                 }
             });
-            return updatedSpouses;
+
+            row.appendChild(sel);
+            row.appendChild(rmBtn);
+            return row;
         }
 
-        function updatePhotoPreviewBox() {
-            const box = document.getElementById('photoPreviewBox');
-            const photoData = document.getElementById('inputPhotoData').value;
-            const nameVal = document.getElementById('inputName').value;
-            const gender = document.getElementById('inputGender').value;
-            const style = getGenderStyle(gender);
-            const removeBtn = document.getElementById('removePhotoBtn');
-
-            box.className = `w-14 h-14 rounded-2xl ${style.bg} ${style.text} border-2 ${style.border} flex items-center justify-center font-bold text-base overflow-hidden shrink-0`;
-            if (photoData) {
-                box.innerHTML = `<img src="${escapeHtml(photoData)}" alt="Pratonton" class="w-full h-full object-cover" />`;
-                removeBtn.classList.remove('hidden');
-            } else {
-                box.textContent = getInitials(nameVal);
-                removeBtn.classList.add('hidden');
-            }
-        }
-
-        // Menjana pilihan dropdown Bapa & Ibu daripada data ahli sedia ada serta medan perkahwinan
         function renderMarriageInputsInForm(mode, targetMember) {
             const wrapper = document.getElementById('marriageFormWrapper');
             const container = document.getElementById('marriageEntriesContainer');
             const editParentsWrapper = document.getElementById('editParentsWrapper');
             const editFatherSelect = document.getElementById('inputEditFather');
             const editMotherSelect = document.getElementById('inputEditMother');
+            const editSpousesWrapper = document.getElementById('editSpousesWrapper');
+            const editSpousesList = document.getElementById('editSpousesList');
             const alsoParentWrapper = document.getElementById('alsoAddOtherParentWrapper');
             const alsoParentCheckbox = document.getElementById('inputAlsoAddOtherParent');
             const secondParentFields = document.getElementById('secondParentFields');
@@ -2799,6 +2851,30 @@
             const secondParentNameLabel = document.getElementById('secondParentNameLabel');
 
             container.innerHTML = '';
+
+            if (editSpousesWrapper && editSpousesList) {
+                editSpousesList.innerHTML = '';
+                if (mode === 'edit' && targetMember) {
+                    editSpousesWrapper.classList.remove('hidden');
+
+                    const currentSpouseIds = [...new Set(
+                        (targetMember.spouses || [])
+                            .map(String)
+                            .filter(sid => sid !== String(targetMember.id) && Boolean(getMember(sid)))
+                    )];
+
+                    if (currentSpouseIds.length > 0) {
+                        currentSpouseIds.forEach(spId => {
+                            editSpousesList.appendChild(buildSpouseSelectRowElement(targetMember.id, spId));
+                        });
+                    } else {
+                        editSpousesList.appendChild(buildSpouseSelectRowElement(targetMember.id, ''));
+                    }
+                    lucide.createIcons();
+                } else {
+                    editSpousesWrapper.classList.add('hidden');
+                }
+            }
 
             if (editParentsWrapper && editFatherSelect && editMotherSelect) {
                 if (mode === 'edit' && targetMember) {
@@ -2992,6 +3068,28 @@
             document.getElementById('memberModal').classList.add('hidden');
         }
 
+        // Menyelaraskan status perkahwinan pasangan yang masih hidup apabila seorang ahli meninggal dunia
+        function syncSpousesOnDeath(deceasedMember) {
+            const updatedLabels = [];
+            if (!deceasedMember || deceasedMember.status !== 'deceased') return updatedLabels;
+
+            (deceasedMember.spouses || []).forEach(spId => {
+                const sp = getMember(spId);
+                if (!sp || sp.status === 'deceased') return;
+                const rec = (deceasedMember.marriages && deceasedMember.marriages[sp.id]) ||
+                    (sp.marriages && sp.marriages[deceasedMember.id]) || {};
+                if (!rec.divorceDate) {
+                    const widowStatus = sp.gender === 'P' ? 'Balu' : 'Duda';
+                    if (sp.maritalStatus !== widowStatus) {
+                        sp.maritalStatus = widowStatus;
+                        updatedLabels.push(`${sp.name} (${widowStatus})`);
+                    }
+                }
+            });
+
+            return updatedLabels;
+        }
+
         // Menyimpan perubahan atau penambahan ahli baharu
         function handleMemberFormSubmit(e) {
             e.preventDefault();
@@ -3065,25 +3163,60 @@
                 const chosenParentIds = [...new Set([fatherVal, motherVal].filter(pid => pid && pid !== String(targetMember.id) && Boolean(getMember(pid))))].slice(0, 2);
                 targetMember.parents = chosenParentIds;
 
-                repairBidirectionalRelationships();
+                const editSpouseSelects = Array.from(document.querySelectorAll('#editSpousesList .edit-spouse-select'));
+                const chosenSpouseIds = [...new Set(
+                    editSpouseSelects
+                        .map(el => String(el.value || '').trim())
+                        .filter(sid => sid && sid !== String(targetMember.id) && Boolean(getMember(sid)))
+                )];
+                const previousSpouseIds = [...new Set((targetMember.spouses || []).map(String))];
 
-                const autoUpdated = status === 'deceased' ? syncSpousesOnDeath(targetMember) : [];
+                // Buang hubungan pasangan lama yang sudah tidak dipilih
+                previousSpouseIds.forEach(oldSpId => {
+                    if (!chosenSpouseIds.includes(oldSpId)) {
+                        const oldSp = getMember(oldSpId);
+                        if (oldSp) {
+                            oldSp.spouses = (oldSp.spouses || []).map(String).filter(x => x !== String(targetMember.id));
+                            if (oldSp.marriages && oldSp.marriages[targetMember.id]) {
+                                delete oldSp.marriages[targetMember.id];
+                            }
+                        }
+                        if (targetMember.marriages && targetMember.marriages[oldSpId]) {
+                            delete targetMember.marriages[oldSpId];
+                        }
+                    }
+                });
+
+                targetMember.spouses = chosenSpouseIds;
+                chosenSpouseIds.forEach(spId => {
+                    const sp = getMember(spId);
+                    if (!sp) return;
+                    if (!Array.isArray(sp.spouses)) sp.spouses = [];
+                    if (!sp.spouses.map(String).includes(String(targetMember.id))) {
+                        sp.spouses.push(String(targetMember.id));
+                    }
+                    if (targetMember.status === 'alive' && sp.status === 'alive') {
+                        if (targetMember.maritalStatus === 'Bujang') targetMember.maritalStatus = 'Berkahwin';
+                        if (sp.maritalStatus === 'Bujang') sp.maritalStatus = 'Berkahwin';
+                    }
+                });
+
+                repairBidirectionalRelationships();
+                const autoUpdated = targetMember.status === 'deceased' ? syncSpousesOnDeath(targetMember) : [];
+
                 saveToStorage();
                 closeMemberModal();
-                selectMember(targetMember.id, false);
-
-                if (previousPhoto && previousPhoto !== photo) {
-                    const stillUsed = members.some(m => m.id !== targetMember.id && m.photo === previousPhoto);
-                    if (!stillUsed) {
-                        deleteAvatarsFromSupabaseStorage([previousPhoto]);
-                    }
-                }
-
-                showToast(autoUpdated.length > 0 ? `Maklumat dikemaskini. Status pasangan: ${autoUpdated.join(', ')}.` : `Maklumat ${targetMember.name} berjaya dikemaskini.`);
+                renderTree();
+                selectMember(targetMember.id, true);
+                showToast(
+                    autoUpdated.length > 0
+                        ? `${targetMember.name} dikemas kini. Status pasangan: ${autoUpdated.join(', ')}.`
+                        : `${targetMember.name} telah dikemas kini.`
+                );
                 return;
             }
 
-            const newId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            const newId = 'm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
             const newMember = normalizeMemberRecord({
                 id: newId,
                 name,
@@ -3106,130 +3239,76 @@
                 collapsed: false
             });
 
-            if (mode === 'add-child' && targetMember) {
-                const parentList = [String(targetMember.id)];
-                const validSpouses = (targetMember.spouses || [])
-                    .map(String)
-                    .filter(sid => {
-                        if (!getMember(sid) || parentList.includes(sid)) return false;
-                        const recA = (targetMember.marriages && targetMember.marriages[sid]) || {};
-                        const spObj = getMember(sid);
-                        const recB = (spObj && spObj.marriages && spObj.marriages[targetMember.id]) || {};
-                        return !recA.divorceDate && !recB.divorceDate;
-                    });
-                if (validSpouses.length >= 1) {
-                    parentList.push(validSpouses[0]);
-                }
-                newMember.parents = [...new Set(parentList)];
-                targetMember.collapsed = false;
-            } else if (mode === 'add-spouse' && targetMember) {
-                newMember.spouses = [targetMember.id];
-                if (!targetMember.spouses.includes(newId)) targetMember.spouses.push(newId);
-                if (targetMember.status === 'alive' && newMember.status === 'alive' && targetMember.maritalStatus === 'Bujang') {
-                    targetMember.maritalStatus = 'Berkahwin';
-                }
-                const mRec = marriageInputs[targetMember.id] || { marriageDate: null, divorceDate: null };
-                newMember.marriages[targetMember.id] = { ...mRec };
-                if (!targetMember.marriages) targetMember.marriages = {};
-                targetMember.marriages[newId] = { ...mRec };
+            let secondParentMember = null;
 
-                if (!mRec.divorceDate) {
-                    const hasOtherSpouse = (targetMember.spouses || []).some(sid => sid !== newId);
-                    members.forEach(ch => {
-                        const chParents = (ch.parents || []).map(String);
-                        if (chParents.includes(String(targetMember.id)) && chParents.length === 1 && !hasOtherSpouse) {
-                            ch.parents = [...chParents, newId];
-                        }
-                    });
+            if (mode === 'add-child' && targetMember) {
+                const parentIds = [String(targetMember.id)];
+                const activeSpouseId = (targetMember.spouses || []).map(String).find(sid => {
+                    const spObj = getMember(sid);
+                    if (!spObj) return false;
+                    const recA = (targetMember.marriages && targetMember.marriages[sid]) || {};
+                    const recB = (spObj.marriages && spObj.marriages[targetMember.id]) || {};
+                    return !recA.divorceDate && !recB.divorceDate;
+                });
+                if (activeSpouseId && !parentIds.includes(activeSpouseId)) {
+                    parentIds.push(activeSpouseId);
+                }
+                newMember.parents = parentIds;
+            } else if (mode === 'add-spouse' && targetMember) {
+                const targetIdStr = String(targetMember.id);
+                newMember.spouses = [targetIdStr];
+                if (!Array.isArray(targetMember.spouses)) targetMember.spouses = [];
+                if (!targetMember.spouses.map(String).includes(newMember.id)) {
+                    targetMember.spouses.push(newMember.id);
+                }
+                const mRec = marriageInputs[targetIdStr] || { marriageDate: null, divorceDate: null };
+                if (mRec.marriageDate || mRec.divorceDate) {
+                    newMember.marriages[targetIdStr] = { ...mRec };
+                    if (!targetMember.marriages) targetMember.marriages = {};
+                    targetMember.marriages[newMember.id] = { ...mRec };
                 }
             } else if (mode === 'add-parent' && targetMember) {
+                const existingParents = (targetMember.parents || []).map(pid => getMember(pid)).filter(Boolean);
                 if (!Array.isArray(targetMember.parents)) targetMember.parents = [];
-                if (targetMember.parents.length >= 2) {
-                    showToast('Ahli ini sudah mempunyai dua orang ibu bapa.');
-                    return;
+                if (!targetMember.parents.map(String).includes(newMember.id)) {
+                    targetMember.parents.push(newMember.id);
                 }
-
-                const alsoAddSecond = document.getElementById('inputAlsoAddOtherParent')?.checked || false;
-                const secondParentName = document.getElementById('inputSecondParentName')?.value.trim() || '';
-                const secondParentNickname = document.getElementById('inputSecondParentNickname')?.value.trim() || '';
-
-                const existingParentIds = [...new Set(
-                    (targetMember.parents || [])
-                        .map(String)
-                        .filter(pid => pid !== String(targetMember.id) && Boolean(getMember(pid)))
-                )];
-
-                if (existingParentIds.length === 1) {
-                    const firstParent = getMember(existingParentIds[0]);
-                    if (firstParent && Array.isArray(firstParent.spouses)) {
-                        const firstParentSpouseId = firstParent.spouses
-                            .map(String)
-                            .find(sid => sid !== String(targetMember.id) && !existingParentIds.includes(sid) && Boolean(getMember(sid)));
-                        if (firstParentSpouseId) {
-                            existingParentIds.push(firstParentSpouseId);
+                if (existingParents.length === 1) {
+                    const firstParent = existingParents[0];
+                    if (!newMember.spouses.includes(firstParent.id)) newMember.spouses.push(firstParent.id);
+                    if (!firstParent.spouses.includes(newMember.id)) firstParent.spouses.push(newMember.id);
+                } else if (existingParents.length === 0) {
+                    const alsoAddOther = document.getElementById('inputAlsoAddOtherParent')?.checked;
+                    const secondName = (document.getElementById('inputSecondParentName')?.value || '').trim();
+                    const secondNickname = (document.getElementById('inputSecondParentNickname')?.value || '').trim();
+                    if (alsoAddOther && secondName) {
+                        const secondGender = gender === 'L' ? 'P' : 'L';
+                        const secondId = 'm_' + (Date.now() + 1).toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+                        secondParentMember = normalizeMemberRecord({
+                            id: secondId,
+                            name: secondName,
+                            nickname: secondNickname,
+                            gender: secondGender,
+                            maritalStatus: 'Berkahwin',
+                            status: 'alive',
+                            parents: [],
+                            spouses: [newMember.id],
+                            marriages: {},
+                            collapsed: false
+                        });
+                        newMember.spouses.push(secondParentMember.id);
+                        if (!targetMember.parents.map(String).includes(secondParentMember.id)) {
+                            targetMember.parents.push(secondParentMember.id);
                         }
                     }
                 }
-
-                let secondParentMember = null;
-                if (alsoAddSecond && secondParentName && existingParentIds.length === 0) {
-                    const secondId = 'm_' + (Date.now() + 1) + '_' + Math.random().toString(36).slice(2, 6);
-                    const secondGender = gender === 'L' ? 'P' : 'L';
-                    secondParentMember = normalizeMemberRecord({
-                        id: secondId,
-                        name: secondParentName,
-                        nickname: secondParentNickname,
-                        gender: secondGender,
-                        maritalStatus: 'Berkahwin',
-                        status: 'alive',
-                        birthState,
-                        birthDistrict,
-                        birthPlace,
-                        parents: [],
-                        spouses: [newId],
-                        marriages: { [newId]: { marriageDate: null, divorceDate: null } },
-                        collapsed: false
-                    });
-                    newMember.spouses = [secondId];
-                    newMember.marriages[secondId] = { marriageDate: null, divorceDate: null };
-                } else if (existingParentIds.length >= 1) {
-                    const existingParent = getMember(existingParentIds[0]);
-                    if (existingParent) {
-                        if (!existingParent.spouses.includes(newId)) existingParent.spouses.push(newId);
-                        if (!newMember.spouses.includes(existingParent.id)) newMember.spouses.push(existingParent.id);
-                    }
-                }
-
-                const updatedParents = [...existingParentIds, newId];
-                if (secondParentMember && !updatedParents.includes(secondParentMember.id)) {
-                    updatedParents.push(secondParentMember.id);
-                }
-                targetMember.parents = [...new Set(updatedParents)].slice(0, 2);
-
-                const wasFirstMember = members.length === 0;
-                members.push(newMember);
-                if (secondParentMember) {
-                    members.push(secondParentMember);
-                }
-
-                repairBidirectionalRelationships();
-                const autoUpdated = newMember.status === 'deceased' ? syncSpousesOnDeath(newMember) : [];
-
-                saveToStorage();
-                closeMemberModal();
-                renderTree();
-                if (wasFirstMember) fitTreeToScreen(true);
-                selectMember(newMember.id, !wasFirstMember);
-                showToast(
-                    secondParentMember
-                        ? `${newMember.name} & ${secondParentMember.name} telah ditambah sebagai ibu bapa.`
-                        : (autoUpdated.length > 0 ? `${newMember.name} ditambah. Status pasangan: ${autoUpdated.join(', ')}.` : `${newMember.name} telah ditambah ke dalam salasilah.`)
-                );
-                return;
             }
 
             const wasFirstMember = members.length === 0;
             members.push(newMember);
+            if (secondParentMember) {
+                members.push(secondParentMember);
+            }
             const autoUpdated = newMember.status === 'deceased' ? syncSpousesOnDeath(newMember) : [];
 
             saveToStorage();
@@ -3237,7 +3316,11 @@
             renderTree();
             if (wasFirstMember) fitTreeToScreen(true);
             selectMember(newMember.id, !wasFirstMember);
-            showToast(autoUpdated.length > 0 ? `${newMember.name} ditambah. Status pasangan: ${autoUpdated.join(', ')}.` : `${newMember.name} telah ditambah ke dalam salasilah.`);
+            showToast(
+                secondParentMember
+                    ? `${newMember.name} & ${secondParentMember.name} telah ditambah sebagai ibu bapa.`
+                    : (autoUpdated.length > 0 ? `${newMember.name} ditambah. Status pasangan: ${autoUpdated.join(', ')}.` : `${newMember.name} telah ditambah ke dalam salasilah.`)
+            );
         }
 
         function openConfirmModal(title, message, onConfirm) {
@@ -3421,6 +3504,27 @@
                 showToast(`Muat naik avatars gagal: ${errMsg}`);
             }
             return dataUrl;
+        }
+
+        // Mengemas kini pratonton gambar profil dan butang buang dalam borang ahli
+        function updatePhotoPreviewBox() {
+            const previewBox = document.getElementById('photoPreviewBox');
+            const removeBtn = document.getElementById('removePhotoBtn');
+            const photoData = (document.getElementById('inputPhotoData')?.value || '').trim();
+            const nameVal = (document.getElementById('inputName')?.value || '').trim();
+            const genderVal = document.getElementById('inputGender')?.value === 'P' ? 'P' : 'L';
+            if (!previewBox) return;
+
+            const style = getGenderStyle(genderVal);
+            previewBox.className = `w-14 h-14 rounded-2xl ${style.bg} ${style.text} border ${style.border} flex items-center justify-center font-bold text-base overflow-hidden shrink-0`;
+
+            if (photoData) {
+                previewBox.innerHTML = `<img src="${escapeHtml(photoData)}" alt="${escapeHtml(nameVal || 'Profil')}" class="w-full h-full object-cover" />`;
+                if (removeBtn) removeBtn.classList.remove('hidden');
+            } else {
+                previewBox.textContent = getInitials(nameVal);
+                if (removeBtn) removeBtn.classList.add('hidden');
+            }
         }
 
         function extractAvatarStoragePath(photoUrl) {
@@ -3688,6 +3792,16 @@
 
             document.getElementById('closeModalBtn').addEventListener('click', closeMemberModal);
             document.getElementById('cancelModalBtn').addEventListener('click', closeMemberModal);
+            document.getElementById('addSpouseSelectRowBtn')?.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const listEl = document.getElementById('editSpousesList');
+                const targetId = document.getElementById('formTargetId')?.value;
+                const targetMember = targetId ? getMember(targetId) : null;
+                if (!listEl || !targetMember) return;
+                listEl.appendChild(buildSpouseSelectRowElement(targetMember.id, ''));
+                lucide.createIcons();
+            });
             document.getElementById('memberForm').addEventListener('submit', handleMemberFormSubmit);
             document.getElementById('inputGender').addEventListener('change', () => {
                 syncDeceasedFormLabels();
