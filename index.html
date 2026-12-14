@@ -113,6 +113,28 @@
             stroke-dasharray: 3 4;
         }
 
+        /* Gaya On-Page Connector untuk hubungan ibu bapa & anak yang berjauhan */
+        .page-connector-line {
+            fill: none;
+            stroke: #d97706;
+            stroke-width: 2.2px;
+            stroke-dasharray: 5 4;
+            transition: stroke 0.2s ease, opacity 0.2s ease;
+        }
+        .page-connector-line.dimmed {
+            opacity: 0.22;
+        }
+        .page-connector-badge {
+            cursor: pointer;
+            transition: transform 0.18s ease, opacity 0.2s ease;
+        }
+        .page-connector-badge:hover {
+            filter: brightness(0.96);
+        }
+        .page-connector-badge.dimmed {
+            opacity: 0.28;
+        }
+
         /* Animasi lancar ketika kamera bergerak atau zum */
         .camera-smooth {
             transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
@@ -280,7 +302,6 @@
             <div id="treeWorld" class="absolute top-0 left-0 origin-top-left will-change-transform">
                 <svg id="connectionsSvg" class="overflow-visible pointer-events-none absolute top-0 left-0"></svg>
                 <div id="nodesContainer" class="relative"></div>
-                <div id="marriageBadgesLayer" class="pointer-events-none absolute top-0 left-0 z-20"></div>
             </div>
         </div>
 
@@ -1987,6 +2008,47 @@
                     coupleGroups.push(pairGroup);
                 });
 
+                // Susun kumpulan pasangan/ahli supaya keluarga Ahmad Termidzi mengikut urutan usia & adik-beradik (tua ke muda)
+                const isAhmadTermidziGroup = (grp) => grp.some(entry => {
+                    const m = entry && entry.member;
+                    const n = ((m && m.name) || '').toLowerCase();
+                    const nick = ((m && m.nickname) || '').toLowerCase();
+                    return n.includes('ahmad termidzi') || nick.includes('ahmad termidzi');
+                });
+
+                const getGroupAgeKey = (grp) => {
+                    const ages = grp
+                        .map(entry => {
+                            const raw = entry && entry.member && entry.member.birthDate ? String(entry.member.birthDate).trim() : '';
+                            if (!raw) return null;
+                            const ts = Date.parse(`${raw}T00:00:00`);
+                            return Number.isNaN(ts) ? null : ts;
+                        })
+                        .filter(v => v !== null);
+                    if (ages.length === 0) return Number.POSITIVE_INFINITY;
+                    return Math.min(...ages);
+                };
+
+                coupleGroups.sort((groupA, groupB) => {
+                    const aIsTermidzi = isAhmadTermidziGroup(groupA);
+                    const bIsTermidzi = isAhmadTermidziGroup(groupB);
+
+                    // Jika salah satu ialah keluarga Ahmad Termidzi, letakkan mengikut susunan umur adik-beradik (tua ke muda)
+                    if (aIsTermidzi || bIsTermidzi) {
+                        const ageA = getGroupAgeKey(groupA);
+                        const ageB = getGroupAgeKey(groupB);
+                        if (ageA !== ageB) return ageA - ageB;
+                        const minXA = Math.min(...groupA.map(g => g.pos.x));
+                        const minXB = Math.min(...groupB.map(g => g.pos.x));
+                        return minXA - minXB;
+                    }
+
+                    const minXA = Math.min(...groupA.map(g => g.pos.x));
+                    const minXB = Math.min(...groupB.map(g => g.pos.x));
+                    if (Math.abs(minXA - minXB) > 0.5) return minXA - minXB;
+                    return getGroupAgeKey(groupA) - getGroupAgeKey(groupB);
+                });
+
                 // Susun kumpulan secara berurutan dari kiri ke kanan sambil menjarakkan blok dengan kemas
                 let cursorX = 80;
                 coupleGroups.forEach((group, gIdx) => {
@@ -1997,7 +2059,7 @@
                     const groupUnitKey = group.map(g => g.member.id).join('+');
                     const childCenter = unitChildrenCenterX.get(groupUnitKey);
                     let desiredStartX = rawStartX;
-                    if (typeof childCenter === 'number') {
+                    if (typeof childCenter === 'number' && !isAhmadTermidziGroup(group)) {
                         const centeredStartX = childCenter - groupW / 2;
                         // Hanya tarik ke kanan atau sedikit ke kiri jika ruang mengizinkan tanpa merampas kedudukan kumpulan sebelumnya
                         const minAllowedX = gIdx === 0 ? 80 : cursorX + COUPLE_GROUP_GAP;
@@ -2068,13 +2130,11 @@
             computeTreeLayout();
 
             const nodesContainer = document.getElementById('nodesContainer');
-            const marriageBadgesLayer = document.getElementById('marriageBadgesLayer');
             const svg = document.getElementById('connectionsSvg');
             const emptyOverlay = document.getElementById('emptyStateOverlay');
             const clearHighlightBtn = document.getElementById('clearHighlightBtn');
 
             nodesContainer.innerHTML = '';
-            if (marriageBadgesLayer) marriageBadgesLayer.innerHTML = '';
             svg.innerHTML = '';
 
             updateStatisticsAndLegend();
@@ -2097,6 +2157,8 @@
             }
 
             const highlightedSet = getHighlightedSet();
+            const connectorBadges = [];
+            let connectorSeq = 0;
 
             let maxRight = 1200;
             let maxBottom = 800;
@@ -2110,10 +2172,6 @@
             svg.style.height = maxBottom + 'px';
             nodesContainer.style.width = maxRight + 'px';
             nodesContainer.style.height = maxBottom + 'px';
-            if (marriageBadgesLayer) {
-                marriageBadgesLayer.style.width = maxRight + 'px';
-                marriageBadgesLayer.style.height = maxBottom + 'px';
-            }
 
             const drawnSpousePairs = new Set();
             members.forEach(m => {
@@ -2199,11 +2257,14 @@
                     const rightP = pPosA.x <= pPosB.x ? pPosB : pPosA;
                     const sameRow = Math.abs(leftP.y - rightP.y) < 10;
                     const areSpouses = (validParents[0].spouses || []).includes(validParents[1].id);
-                    if (sameRow && areSpouses && rightP.x - (leftP.x + CARD_W) < 180) {
+                    const spouseGapX = rightP.x - (leftP.x + CARD_W);
+                    if (sameRow && areSpouses && spouseGapX >= -2 && spouseGapX < 260) {
                         startX = (leftP.x + CARD_W + rightP.x) / 2;
                         startY = leftP.y + CARD_H / 2 + 10;
                     } else {
-                        startX = (leftP.x + CARD_W / 2 + rightP.x + CARD_W / 2) / 2;
+                        const centerA = pPosA.x + CARD_W / 2;
+                        const centerB = pPosB.x + CARD_W / 2;
+                        startX = (centerA + centerB) / 2;
                         startY = Math.max(leftP.y, rightP.y) + CARD_H;
                     }
                 } else {
@@ -2215,6 +2276,76 @@
                 const endX = childPos.x + CARD_W / 2;
                 const endY = childPos.y;
                 const parentBottomY = Math.max(...validParents.map(vp => layoutPositions.get(vp.id).y)) + CARD_H;
+                const horizontalSpan = Math.abs(endX - startX);
+                const verticalSpan = Math.max(0, endY - parentBottomY);
+
+                const isPathHighlighted = selectedMemberId &&
+                    highlightedSet.has(child.id) &&
+                    validParents.some(vp => highlightedSet.has(vp.id));
+
+                // Gunakan On-Page Connector khusus untuk hubungan Amirah dengan ibu bapanya
+                const isAmirahChild = Boolean(
+                    (child.name && child.name.toLowerCase().includes('amirah')) ||
+                    (child.nickname && child.nickname.toLowerCase().includes('amirah'))
+                );
+                const usePageConnector = isAmirahChild;
+
+                if (usePageConnector) {
+                    const label = String.fromCharCode(65 + (connectorSeq % 26)) +
+                        (connectorSeq >= 26 ? Math.floor(connectorSeq / 26) : '');
+                    connectorSeq++;
+
+                    const parentBadgeX = startX;
+                    const parentBadgeY = parentBottomY + 26;
+                    const childBadgeX = endX;
+                    const childBadgeY = Math.max(parentBottomY + 54, endY - 26);
+
+                    const pToChildLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    pToChildLine.setAttribute('x1', startX);
+                    pToChildLine.setAttribute('y1', startY);
+                    pToChildLine.setAttribute('x2', parentBadgeX);
+                    pToChildLine.setAttribute('y2', parentBadgeY);
+                    pToChildLine.setAttribute('class', `page-connector-line ${hasFocus && !isPathHighlighted ? 'dimmed' : ''}`);
+                    if (isPathHighlighted) {
+                        pToChildLine.style.stroke = '#b45309';
+                        pToChildLine.style.strokeWidth = '3px';
+                    }
+                    svg.appendChild(pToChildLine);
+
+                    const cToChildLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    cToChildLine.setAttribute('x1', childBadgeX);
+                    cToChildLine.setAttribute('y1', childBadgeY);
+                    cToChildLine.setAttribute('x2', endX);
+                    cToChildLine.setAttribute('y2', endY);
+                    cToChildLine.setAttribute('class', `page-connector-line ${hasFocus && !isPathHighlighted ? 'dimmed' : ''}`);
+                    if (isPathHighlighted) {
+                        cToChildLine.style.stroke = '#b45309';
+                        cToChildLine.style.strokeWidth = '3px';
+                    }
+                    svg.appendChild(cToChildLine);
+
+                    connectorBadges.push({
+                        label,
+                        x: parentBadgeX,
+                        y: parentBadgeY,
+                        focusTargetId: child.id,
+                        partnerLabel: `Anak: ${child.name}`,
+                        dimmed: hasFocus && !isPathHighlighted,
+                        highlighted: isPathHighlighted
+                    });
+
+                    connectorBadges.push({
+                        label,
+                        x: childBadgeX,
+                        y: childBadgeY,
+                        focusTargetId: validParents[0].id,
+                        partnerLabel: `Ibu bapa: ${validParents.map(vp => vp.name).join(' & ')}`,
+                        dimmed: hasFocus && !isPathHighlighted,
+                        highlighted: isPathHighlighted
+                    });
+                    return;
+                }
+
                 const availableGap = Math.max(24, endY - parentBottomY);
                 const midY = Math.min(
                     endY - 14,
@@ -2225,10 +2356,6 @@
                 const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
                 path.setAttribute('d', d);
 
-                const isPathHighlighted = selectedMemberId &&
-                    highlightedSet.has(child.id) &&
-                    validParents.some(vp => highlightedSet.has(vp.id));
-
                 let cls = 'tree-link';
                 if (child.isAdopted) cls += ' adopted-link';
                 if (isPathHighlighted) cls += ' highlighted';
@@ -2236,6 +2363,46 @@
 
                 path.setAttribute('class', cls);
                 svg.appendChild(path);
+            });
+
+            // Lukis lencana On-Page Connector (A, B, C...) di atas svg supaya boleh diklik
+            connectorBadges.forEach(item => {
+                const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                g.setAttribute('class', `page-connector-badge ${item.dimmed ? 'dimmed' : ''}`);
+                g.style.pointerEvents = 'auto';
+
+                const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                circle.setAttribute('cx', item.x);
+                circle.setAttribute('cy', item.y);
+                circle.setAttribute('r', '13');
+                circle.setAttribute('fill', item.highlighted ? '#fef3c7' : '#ffffff');
+                circle.setAttribute('stroke', item.highlighted ? '#b45309' : '#d97706');
+                circle.setAttribute('stroke-width', '2.2');
+                g.appendChild(circle);
+
+                const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                txt.setAttribute('x', item.x);
+                txt.setAttribute('y', item.y + 4);
+                txt.setAttribute('text-anchor', 'middle');
+                txt.setAttribute('font-size', '11');
+                txt.setAttribute('font-weight', '800');
+                txt.setAttribute('fill', '#92400e');
+                txt.textContent = item.label;
+                g.appendChild(txt);
+
+                const titleEl = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+                titleEl.textContent = `Connector ${item.label} — ${item.partnerLabel} (Klik untuk fokus)`;
+                g.appendChild(titleEl);
+
+                g.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    expandAncestorsOf(item.focusTargetId);
+                    renderTree();
+                    selectMember(item.focusTargetId, true);
+                    showToast(`Connector ${item.label}: ${item.partnerLabel}`);
+                });
+
+                svg.appendChild(g);
             });
 
             layoutPositions.forEach((pos, memberId) => {
