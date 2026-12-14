@@ -2055,15 +2055,27 @@
                     const groupW = group.length * CARD_W + (group.length - 1) * SPOUSE_GAP;
                     const rawStartX = Math.min(...group.map(g => g.pos.x));
 
-                    // Jika kumpulan ini mempunyai anak di bawah dan tidak melanggar urutan kiri-ke-kanan, selaraskan secara berpusat
+                    // Semak jika kumpulan ini mempunyai anak terus di bawahnya untuk dijajarkan lebih rapat & berpusat
+                    const groupIds = new Set(group.map(g => g.member.id));
+                    const directChildCenters = visibleMembers
+                        .filter(m => (m.parents || []).some(pid => groupIds.has(pid)))
+                        .map(ch => layoutPositions.get(ch.id))
+                        .filter(Boolean)
+                        .map(cPos => cPos.x + CARD_W / 2);
+
                     const groupUnitKey = group.map(g => g.member.id).join('+');
-                    const childCenter = unitChildrenCenterX.get(groupUnitKey);
+                    const childCenter = directChildCenters.length > 0
+                        ? (directChildCenters.reduce((sum, v) => sum + v, 0) / directChildCenters.length)
+                        : unitChildrenCenterX.get(groupUnitKey);
+
                     let desiredStartX = rawStartX;
-                    if (typeof childCenter === 'number' && !isAhmadTermidziGroup(group)) {
+                    if (typeof childCenter === 'number') {
                         const centeredStartX = childCenter - groupW / 2;
-                        // Hanya tarik ke kanan atau sedikit ke kiri jika ruang mengizinkan tanpa merampas kedudukan kumpulan sebelumnya
                         const minAllowedX = gIdx === 0 ? 80 : cursorX + COUPLE_GROUP_GAP;
-                        if (centeredStartX >= rawStartX - 48) {
+                        if (isAhmadTermidziGroup(group)) {
+                            // Pastikan keluarga Ahmad Termidzi berada berdekatan pusat anaknya tanpa melanggar blok sebelumnya
+                            desiredStartX = Math.max(minAllowedX, centeredStartX);
+                        } else if (centeredStartX >= rawStartX - 64) {
                             desiredStartX = Math.max(minAllowedX, centeredStartX);
                         }
                     }
@@ -2076,6 +2088,40 @@
                         entry.pos.x = nextX;
                         layoutPositions.set(entry.member.id, entry.pos);
                     });
+
+                    // Jika kumpulan mempunyai anak di bawahnya, selaraskan anak-anak supaya berpusat rapat di bawah pasangan
+                    if (directChildCenters.length > 0 && !isAhmadTermidziGroup(group)) {
+                        const updatedGroupCenter = finalStartX + groupW / 2;
+                        const currentChildAvg = directChildCenters.reduce((sum, v) => sum + v, 0) / directChildCenters.length;
+                        const shiftDelta = updatedGroupCenter - currentChildAvg;
+                        if (Math.abs(shiftDelta) > 1 && Math.abs(shiftDelta) < 220) {
+                            visibleMembers
+                                .filter(ch => (ch.parents || []).some(pid => groupIds.has(pid)))
+                                .forEach(ch => {
+                                    const cPos = layoutPositions.get(ch.id);
+                                    if (cPos) {
+                                        cPos.x = Math.max(80, cPos.x + shiftDelta);
+                                        layoutPositions.set(ch.id, cPos);
+                                    }
+                                });
+                        }
+                    } else if (directChildCenters.length > 0 && isAhmadTermidziGroup(group)) {
+                        // Tarik anak Ahmad Termidzi supaya berada rapat di bawah unit Ahmad Termidzi & pasangannya
+                        const updatedGroupCenter = finalStartX + groupW / 2;
+                        const currentChildAvg = directChildCenters.reduce((sum, v) => sum + v, 0) / directChildCenters.length;
+                        const shiftDelta = updatedGroupCenter - currentChildAvg;
+                        if (Math.abs(shiftDelta) > 1) {
+                            visibleMembers
+                                .filter(ch => (ch.parents || []).some(pid => groupIds.has(pid)))
+                                .forEach(ch => {
+                                    const cPos = layoutPositions.get(ch.id);
+                                    if (cPos) {
+                                        cPos.x = Math.max(80, cPos.x + shiftDelta);
+                                        layoutPositions.set(ch.id, cPos);
+                                    }
+                                });
+                        }
+                    }
 
                     cursorX = finalStartX + groupW;
                 });
