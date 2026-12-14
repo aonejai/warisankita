@@ -50,7 +50,7 @@
 
         .member-card {
             width: 236px;
-            height: 122px;
+            min-height: 122px;
             transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
                         box-shadow 0.2s ease,
                         border-color 0.2s ease,
@@ -270,6 +270,7 @@
             <div id="treeWorld" class="absolute top-0 left-0 origin-top-left will-change-transform">
                 <svg id="connectionsSvg" class="overflow-visible pointer-events-none absolute top-0 left-0"></svg>
                 <div id="nodesContainer" class="relative"></div>
+                <div id="marriageBadgesLayer" class="pointer-events-none absolute top-0 left-0 z-20"></div>
             </div>
         </div>
 
@@ -585,6 +586,26 @@
                         <div id="marriageEntriesContainer" class="space-y-3"></div>
                     </div>
 
+                    <div id="alsoAddOtherParentWrapper" class="hidden sm:col-span-2 bg-indigo-50/70 p-3.5 rounded-2xl border border-indigo-200/90 space-y-2.5">
+                        <label class="flex items-start gap-2.5 cursor-pointer">
+                            <input id="inputAlsoAddOtherParent" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-indigo-300 text-indigo-700 focus:ring-indigo-500">
+                            <div>
+                                <span id="alsoAddOtherParentLabel" class="block text-xs font-bold text-indigo-950 uppercase tracking-wide">Tambah Ibu / Bapa Kedua Sekaligus</span>
+                                <span class="block text-[11px] text-slate-600 mt-0.5">Isi nama pasangan ibu/bapa di bawah supaya kedua-dua ibu dan bapa terus muncul pada generasi atas.</span>
+                            </div>
+                        </label>
+                        <div id="secondParentFields" class="hidden pt-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label id="secondParentNameLabel" class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Nama Ibu</label>
+                                <input id="inputSecondParentName" type="text" placeholder="Contoh: Hajah Aminah binti Ali" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-indigo-600 outline-none text-xs bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Panggilan / Gelaran</label>
+                                <input id="inputSecondParentNickname" type="text" placeholder="Contoh: Mak Long" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-indigo-600 outline-none text-xs bg-white">
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="sm:col-span-2">
                         <label for="inputIsAdopted" class="flex items-start gap-3 p-3.5 rounded-2xl border border-sky-200 bg-sky-50/60 hover:bg-sky-50 cursor-pointer transition-colors">
                             <input id="inputIsAdopted" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-sky-300 text-sky-600 focus:ring-sky-500">
@@ -667,10 +688,228 @@
 
     <!-- ================= LOGIK JAVASCRIPT APLIKASI ================= -->
     <script>
+        const STORAGE_KEY = 'warisankita_family_tree_v1';
         const SUPABASE_URL = 'https://tdviutijtxnqhbbbxagx.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_pRPuAZouJr62A-lL-_5wwQ_xJxbrlGX';
         const SUPABASE_TABLE = 'family_members';
         const SUPABASE_AVATAR_BUCKET = 'avatars';
+
+        const MARITAL_STATUS_LIST = [
+            'Bujang',
+            'Berkahwin',
+            'Janda',
+            'Balu',
+            'Duda',
+            'Ibu Tunggal',
+            'Bapa Tunggal'
+        ];
+
+        const OTHER_LOCATION_VALUE = '__OTHER__';
+        const MALAYSIA_DISTRICTS = {
+            'Johor': ['Batu Pahat', 'Johor Bahru', 'Kluang', 'Kota Tinggi', 'Kulai', 'Mersing', 'Muar', 'Pontian', 'Segamat', 'Tangkak'],
+            'Kedah': ['Baling', 'Bandar Baharu', 'Kota Setar', 'Kuala Muda', 'Kubang Pasu', 'Kulim', 'Langkawi', 'Padang Terap', 'Pendang', 'Sik', 'Yan'],
+            'Kelantan': ['Bachok', 'Gua Musang', 'Jeli', 'Kota Bharu', 'Kuala Krai', 'Machang', 'Pasir Mas', 'Pasir Puteh', 'Tanah Merah', 'Tumpat'],
+            'Melaka': ['Alor Gajah', 'Jasin', 'Melaka Tengah'],
+            'Negeri Sembilan': ['Jelebu', 'Jempol', 'Kuala Pilah', 'Port Dickson', 'Rembau', 'Seremban', 'Tampin'],
+            'Pahang': ['Bentong', 'Bera', 'Cameron Highlands', 'Jerantut', 'Kuantan', 'Lipis', 'Maran', 'Pekan', 'Raub', 'Rompin', 'Temerloh'],
+            'Pulau Pinang': ['Barat Daya', 'Seberang Perai Selatan', 'Seberang Perai Tengah', 'Seberang Perai Utara', 'Timur Laut'],
+            'Perak': ['Bagan Datuk', 'Batang Padang', 'Hilir Perak', 'Hulu Perak', 'Kampar', 'Kerian', 'Kinta', 'Kuala Kangsar', 'Larut, Matang dan Selama', 'Muallim', 'Perak Tengah'],
+            'Perlis': ['Kangar', 'Arau', 'Padang Besar'],
+            'Sabah': ['Beaufort', 'Beluran', 'Kalabakan', 'Keningau', 'Kinabatangan', 'Kota Belud', 'Kota Kinabalu', 'Kota Marudu', 'Kuala Penyu', 'Kudat', 'Kunak', 'Lahad Datu', 'Nabawan', 'Papar', 'Penampang', 'Pitas', 'Putatan', 'Ranau', 'Sandakan', 'Semporna', 'Sipitang', 'Tambunan', 'Tawau', 'Telupid', 'Tenom', 'Tongod', 'Tuaran'],
+            'Sarawak': ['Asajaya', 'Bau', 'Belaga', 'Beluru', 'Betong', 'Bintulu', 'Dalat', 'Daro', 'Julau', 'Kabong', 'Kanowit', 'Kapit', 'Kota Samarahan', 'Kuching', 'Lawas', 'Limbang', 'Lubok Antu', 'Lundu', 'Marudi', 'Matu', 'Meradong', 'Miri', 'Mukah', 'Pakan', 'Pusa', 'Samarahan', 'Saratok', 'Sarikei', 'Sebauh', 'Selangau', 'Serian', 'Sibu', 'Simunjan', 'Song', 'Sri Aman', 'Subis', 'Tanjung Manis', 'Tatau', 'Tebedu'],
+            'Selangor': ['Gombak', 'Hulu Langat', 'Hulu Selangor', 'Klang', 'Kuala Langat', 'Kuala Selangor', 'Petaling', 'Sabak Bernam', 'Sepang'],
+            'Terengganu': ['Besut', 'Dungun', 'Hulu Terengganu', 'Kemaman', 'Kuala Nerus', 'Kuala Terengganu', 'Marang', 'Setiu'],
+            'W.P. Kuala Lumpur': ['Kuala Lumpur'],
+            'W.P. Labuan': ['Labuan'],
+            'W.P. Putrajaya': ['Putrajaya']
+        };
+
+        const DEFAULT_FAMILY_DATA = [
+            {
+                id: 'm_1',
+                name: 'Haji Ahmad bin Ibrahim',
+                nickname: 'Tok Ayah Ahmad',
+                gender: 'L',
+                maritalStatus: 'Berkahwin',
+                birthDate: '1945-04-12',
+                deathDate: null,
+                status: 'alive',
+                isAdopted: false,
+                birthState: 'Kelantan',
+                birthDistrict: 'Kota Bharu',
+                birthPlace: 'Kota Bharu, Kelantan',
+                occupation: 'Pesara Guru Besar',
+                photo: '',
+                bio: 'Pengasas keluarga yang amat menekankan pendidikan agama, silaturahim dan gotong-royong setiap kali musim perayaan.',
+                parents: [],
+                spouses: ['m_2'],
+                marriages: { m_2: { marriageDate: '1968-06-15', divorceDate: null } },
+                collapsed: false
+            },
+            {
+                id: 'm_2',
+                name: 'Hajah Aminah binti Yusof',
+                nickname: 'Tok Wan Aminah',
+                gender: 'P',
+                maritalStatus: 'Berkahwin',
+                birthDate: '1949-09-21',
+                deathDate: null,
+                status: 'alive',
+                isAdopted: false,
+                birthState: 'Kelantan',
+                birthDistrict: 'Pasir Mas',
+                birthPlace: 'Pasir Mas, Kelantan',
+                occupation: 'Surirumah & Pengusaha Kuih Tradisional',
+                photo: '',
+                bio: 'Terkenal dengan air tangan kuih muih tradisional dan sentiasa menjadi tempat rujukan anak cucu.',
+                parents: [],
+                spouses: ['m_1'],
+                marriages: { m_1: { marriageDate: '1968-06-15', divorceDate: null } },
+                collapsed: false
+            },
+            {
+                id: 'm_3',
+                name: 'Mohd Farid bin Haji Ahmad',
+                nickname: 'Abang Farid',
+                gender: 'L',
+                maritalStatus: 'Berkahwin',
+                birthDate: '1970-02-18',
+                deathDate: null,
+                status: 'alive',
+                isAdopted: false,
+                birthState: 'Kelantan',
+                birthDistrict: 'Kota Bharu',
+                birthPlace: 'Kota Bharu, Kelantan',
+                occupation: 'Jurutera Awam',
+                photo: '',
+                bio: 'Anak sulung yang gemar mengumpul gambar lama keluarga dan menguruskan dana kebajikan adik-beradik.',
+                parents: ['m_1', 'm_2'],
+                spouses: ['m_4'],
+                marriages: { m_4: { marriageDate: '1996-12-08', divorceDate: null } },
+                collapsed: false
+            },
+            {
+                id: 'm_4',
+                name: 'Nurul Huda binti Karim',
+                nickname: 'Kak Huda',
+                gender: 'P',
+                maritalStatus: 'Berkahwin',
+                birthDate: '1973-11-04',
+                deathDate: null,
+                status: 'alive',
+                isAdopted: false,
+                birthState: 'Terengganu',
+                birthDistrict: 'Kuala Terengganu',
+                birthPlace: 'Kuala Terengganu, Terengganu',
+                occupation: 'Pensyarah',
+                photo: '',
+                bio: 'Penyayang, teratur dan sentiasa memastikan jadual kelas serta aktiviti anak-anak terjaga.',
+                parents: [],
+                spouses: ['m_3'],
+                marriages: { m_3: { marriageDate: '1996-12-08', divorceDate: null } },
+                collapsed: false
+            },
+            {
+                id: 'm_5',
+                name: 'Aisyah binti Haji Ahmad',
+                nickname: 'Kakngah Aisyah',
+                gender: 'P',
+                maritalStatus: 'Berkahwin',
+                birthDate: '1974-07-29',
+                deathDate: null,
+                status: 'alive',
+                isAdopted: false,
+                birthState: 'Kelantan',
+                birthDistrict: 'Kota Bharu',
+                birthPlace: 'Kota Bharu, Kelantan',
+                occupation: 'Doktor Perubatan',
+                photo: '',
+                bio: 'Anak kedua yang sering menjadi rujukan kesihatan keluarga besar dan aktif dalam aktiviti kemasyarakatan.',
+                parents: ['m_1', 'm_2'],
+                spouses: ['m_6'],
+                marriages: { m_6: { marriageDate: '1999-08-20', divorceDate: null } },
+                collapsed: false
+            },
+            {
+                id: 'm_6',
+                name: 'Hakim bin Razak',
+                nickname: 'Abang Hakim',
+                gender: 'L',
+                maritalStatus: 'Berkahwin',
+                birthDate: '1972-03-11',
+                deathDate: null,
+                status: 'alive',
+                isAdopted: false,
+                birthState: 'Selangor',
+                birthDistrict: 'Petaling',
+                birthPlace: 'Petaling, Selangor',
+                occupation: 'Arkitek',
+                photo: '',
+                bio: 'Minat mendalam terhadap seni bina warisan dan fotografi landskap.',
+                parents: [],
+                spouses: ['m_5'],
+                marriages: { m_5: { marriageDate: '1999-08-20', divorceDate: null } },
+                collapsed: false
+            },
+            {
+                id: 'm_7',
+                name: 'Luqman bin Mohd Farid',
+                nickname: 'Luqman',
+                gender: 'L',
+                maritalStatus: 'Bujang',
+                birthDate: '1998-05-10',
+                deathDate: null,
+                status: 'alive',
+                isAdopted: false,
+                birthState: 'W.P. Kuala Lumpur',
+                birthDistrict: 'Kuala Lumpur',
+                birthPlace: 'Kuala Lumpur',
+                occupation: 'Pembangun Perisian',
+                photo: '',
+                bio: 'Cucu sulung yang membantu mendigitalkan arkib gambar dan rekod salasilah keluarga.',
+                parents: ['m_3', 'm_4'],
+                spouses: [],
+                marriages: {},
+                collapsed: false
+            },
+            {
+                id: 'm_8',
+                name: 'Damia binti Hakim',
+                nickname: 'Adik Damia',
+                gender: 'P',
+                maritalStatus: 'Bujang',
+                birthDate: '2002-10-03',
+                deathDate: null,
+                status: 'alive',
+                isAdopted: true,
+                birthState: 'Selangor',
+                birthDistrict: 'Petaling',
+                birthPlace: 'Petaling, Selangor',
+                occupation: 'Pelajar Seni Reka Grafik',
+                photo: '',
+                bio: 'Dibela sejak kecil oleh Kakngah Aisyah dan Abang Hakim dengan penuh kasih sayang; berbakat besar dalam ilustrasi.',
+                parents: ['m_5', 'm_6'],
+                spouses: [],
+                marriages: {},
+                collapsed: false
+            }
+        ];
+
+        const CARD_W = 236;
+        const CARD_H = 122;
+        const SPOUSE_GAP = 46;
+        const SIBLING_GAP = 42;
+        const COUPLE_GROUP_GAP = 64;
+        const LEVEL_HEIGHT = 230;
+        const COLLAPSE_BTN_OFFSET = 14;
+
+        let members = [];
+        let selectedMemberId = null;
+        let activeGenerationFilter = null;
+        let layoutPositions = new Map();
+        let generationMap = new Map();
+        let camera = { x: 0, y: 0, scale: 1 };
+        let pendingConfirmCallback = null;
 
         let supabaseClient = null;
         let cloudReady = false;
@@ -707,6 +946,48 @@
                 badge.className = 'hidden md:inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200';
                 dot.className = 'w-2 h-2 rounded-full bg-slate-400';
             }
+        }
+
+        function normalizeMemberRecord(raw) {
+            const gender = raw.gender === 'P' ? 'P' : 'L';
+            const status = raw.status === 'deceased' ? 'deceased' : 'alive';
+            const rawMarital = raw.maritalStatus || raw.marital_status || '';
+            const maritalStatus = MARITAL_STATUS_LIST.includes(rawMarital)
+                ? rawMarital
+                : (Array.isArray(raw.spouses) && raw.spouses.length > 0 ? 'Berkahwin' : 'Bujang');
+
+            const marriages = {};
+            if (raw.marriages && typeof raw.marriages === 'object') {
+                Object.keys(raw.marriages).forEach(spId => {
+                    const mObj = raw.marriages[spId] || {};
+                    marriages[String(spId)] = {
+                        marriageDate: mObj.marriageDate || null,
+                        divorceDate: mObj.divorceDate || null
+                    };
+                });
+            }
+
+            return {
+                id: String(raw.id || ('m_' + Math.random().toString(36).slice(2, 9))),
+                name: String(raw.name || 'Tanpa Nama').trim(),
+                nickname: String(raw.nickname || '').trim(),
+                gender,
+                maritalStatus,
+                birthDate: raw.birthDate || null,
+                deathDate: status === 'deceased' ? (raw.deathDate || null) : null,
+                status,
+                isAdopted: Boolean(raw.isAdopted),
+                birthState: String(raw.birthState || '').trim(),
+                birthDistrict: String(raw.birthDistrict || '').trim(),
+                birthPlace: String(raw.birthPlace || '').trim(),
+                occupation: String(raw.occupation || '').trim(),
+                photo: String(raw.photo || '').trim(),
+                bio: String(raw.bio || '').trim(),
+                parents: Array.isArray(raw.parents) ? [...new Set(raw.parents.map(String))] : [],
+                spouses: Array.isArray(raw.spouses) ? [...new Set(raw.spouses.map(String))] : [],
+                marriages,
+                collapsed: Boolean(raw.collapsed)
+            };
         }
 
         /**
@@ -803,203 +1084,186 @@
                     }
                 });
             });
+
+            // Jika seorang anak mempunyai seorang ibu bapa yang berpasangan (dan tiada tarikh cerai),
+            // pastikan pasangan tersebut juga tersenarai sebagai ibu/bapa anak berkenaan
+            members.forEach(child => {
+                const currentParents = [...new Set((child.parents || []).map(String).filter(pid => validIds.has(pid)))];
+                if (currentParents.length === 1) {
+                    const pObj = getMember(currentParents[0]);
+                    if (pObj && Array.isArray(pObj.spouses) && pObj.spouses.length > 0) {
+                        const activeSpouseId = pObj.spouses
+                            .map(String)
+                            .find(spId => {
+                                if (!getMember(spId) || currentParents.includes(spId)) return false;
+                                const recA = (pObj.marriages && pObj.marriages[spId]) || {};
+                                const spObj = getMember(spId);
+                                const recB = (spObj && spObj.marriages && spObj.marriages[pObj.id]) || {};
+                                return !recA.divorceDate && !recB.divorceDate;
+                            });
+                        if (activeSpouseId) {
+                            child.parents = [...currentParents, activeSpouseId];
+                        }
+                    }
+                }
+            });
+
+            // Selaraskan ikatan pasangan jika seorang anak mempunyai dua ibu/bapa
+            members.forEach(child => {
+                const pIds = [...new Set((child.parents || []).map(String).filter(pid => validIds.has(pid)))];
+                if (pIds.length === 2) {
+                    const parentA = getMember(pIds[0]);
+                    const parentB = getMember(pIds[1]);
+                    if (parentA && parentB) {
+                        if (!parentA.spouses.includes(parentB.id)) {
+                            parentA.spouses.push(parentB.id);
+                        }
+                        if (!parentB.spouses.includes(parentA.id)) {
+                            parentB.spouses.push(parentA.id);
+                        }
+                    }
+                }
+            });
         }
 
-        async function pushMembersToCloud(explicitNotify = false) {
-            if (!cloudReady || !supabaseClient) return false;
-            setCloudStatus('syncing', 'Menyimpan...');
+        function saveToStorage() {
             try {
                 repairBidirectionalRelationships();
-                const nowIso = new Date().toISOString();
-
-                const { data: existingRows, error: fetchErr } = await supabaseClient
-                    .from(SUPABASE_TABLE)
-                    .select('id, payload');
-
-                if (fetchErr) throw fetchErr;
-
-                const existingByMemberId = new Map();
-                const existingIntIds = new Set();
-                (existingRows || []).forEach(row => {
-                    const rowId = row.id;
-                    const rowIdStr = String(rowId);
-                    existingIntIds.add(rowIdStr);
-                    const p = row.payload && typeof row.payload === 'object' ? row.payload : {};
-                    const logicalId = p.id ? String(p.id) : rowIdStr;
-                    existingByMemberId.set(logicalId, rowId);
-                    existingByMemberId.set(rowIdStr, rowId);
-                });
-
-                const currentLogicalIds = new Set(members.map(m => String(m.id)));
-                const staleRowIds = [];
-                const seenStaleIds = new Set();
-                (existingRows || []).forEach(row => {
-                    const rowIdStr = String(row.id);
-                    const p = row.payload && typeof row.payload === 'object' ? row.payload : {};
-                    const logicalId = p.id ? String(p.id) : rowIdStr;
-                    const stillPresent = currentLogicalIds.has(rowIdStr) || currentLogicalIds.has(logicalId);
-                    if (!stillPresent && !seenStaleIds.has(rowIdStr)) {
-                        seenStaleIds.add(rowIdStr);
-                        staleRowIds.push(row.id);
-                    }
-                });
-
-                if (staleRowIds.length > 0) {
-                    const { error: delErr } = await supabaseClient
-                        .from(SUPABASE_TABLE)
-                        .delete()
-                        .in('id', staleRowIds);
-                    if (delErr) throw delErr;
-                }
-
-                const rowsToUpdate = [];
-                const rowsToInsert = [];
-                const idTranslationMap = new Map();
-                const queuedRowIds = new Set();
-
-                members.forEach(m => {
-                    const logicalId = String(m.id);
-                    const matchedRowId = existingByMemberId.get(logicalId);
-                    if (matchedRowId !== undefined && matchedRowId !== null && !queuedRowIds.has(String(matchedRowId))) {
-                        queuedRowIds.add(String(matchedRowId));
-                        const finalIdStr = String(matchedRowId);
-                        if (finalIdStr !== logicalId) {
-                            idTranslationMap.set(logicalId, finalIdStr);
-                        }
-                        rowsToUpdate.push({
-                            id: matchedRowId,
-                            payload: { ...m, id: finalIdStr },
-                            updated_at: nowIso
-                        });
-                    } else if (/^\d+$/.test(logicalId) && !existingIntIds.has(logicalId) && !queuedRowIds.has(logicalId)) {
-                        queuedRowIds.add(logicalId);
-                        rowsToInsert.push({
-                            id: Number(logicalId),
-                            payload: { ...m, id: logicalId },
-                            updated_at: nowIso
-                        });
-                    } else {
-                        rowsToInsert.push({
-                            payload: { ...m, id: logicalId },
-                            updated_at: nowIso
-                        });
-                    }
-                });
-
-                if (rowsToInsert.length > 0) {
-                    const { data: insertedRows, error: insErr } = await supabaseClient
-                        .from(SUPABASE_TABLE)
-                        .insert(rowsToInsert)
-                        .select('id, payload');
-                    if (insErr) throw insErr;
-
-                    if (Array.isArray(insertedRows) && insertedRows.length === rowsToInsert.length) {
-                        insertedRows.forEach((insRow, idx) => {
-                            const origMember = rowsToInsert[idx]?.payload;
-                            if (origMember && insRow && insRow.id !== undefined) {
-                                const oldId = String(origMember.id);
-                                const newId = String(insRow.id);
-                                if (oldId !== newId) {
-                                    idTranslationMap.set(oldId, newId);
-                                }
-                            }
-                        });
-                    }
-                }
-
-                if (idTranslationMap.size > 0) {
-                    remapMemberReferences(idTranslationMap);
-                }
-                repairBidirectionalRelationships();
-
-                if (rowsToUpdate.length > 0) {
-                    const refreshedUpdates = rowsToUpdate.map(item => {
-                        const currentMem = getMember(String(item.id)) || item.payload;
-                        return {
-                            id: item.id,
-                            payload: { ...currentMem, id: String(item.id) },
-                            updated_at: nowIso
-                        };
-                    });
-                    const { error: updErr } = await supabaseClient
-                        .from(SUPABASE_TABLE)
-                        .upsert(refreshedUpdates, { onConflict: 'id' });
-                    if (updErr) throw updErr;
-                }
-
-                if (idTranslationMap.size > 0 && rowsToInsert.length > 0) {
-                    const newlyInsertedUpdates = [];
-                    const seenNewIds = new Set();
-                    idTranslationMap.forEach((newId, oldId) => {
-                        if (seenNewIds.has(newId)) return;
-                        seenNewIds.add(newId);
-                        const mem = getMember(newId);
-                        if (mem) {
-                            newlyInsertedUpdates.push({
-                                id: /^\d+$/.test(newId) ? Number(newId) : newId,
-                                payload: { ...mem, id: newId },
-                                updated_at: nowIso
-                            });
-                        }
-                    });
-                    if (newlyInsertedUpdates.length > 0) {
-                        await supabaseClient
-                            .from(SUPABASE_TABLE)
-                            .upsert(newlyInsertedUpdates, { onConflict: 'id' });
-                    }
-                }
-
-                try {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
-                } catch (_) {}
-
-                setCloudStatus('connected', 'Awan Aktif');
-                if (explicitNotify) {
-                    showToast('Data salasilah berjaya disegerak ke Supabase.');
-                }
-                return true;
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
             } catch (err) {
-                console.warn('Ralat simpan ke Supabase:', err);
-                setCloudStatus('offline', 'Sandaran Lokal');
-                if (explicitNotify) {
-                    showToast('Gagal menyegerak ke awan. Data selamat di storan pelayar.');
-                }
-                return false;
+                console.warn('Gagal menyimpan ke localStorage:', err);
             }
+            scheduleCloudSync();
         }
 
         function scheduleCloudSync() {
             if (!cloudReady || !supabaseClient) return;
             if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+            setCloudStatus('syncing', 'Menyimpan...');
             cloudSyncTimer = setTimeout(() => {
-                pushMembersToCloud(false);
-            }, 350);
+                pushMembersToCloud();
+            }, 450);
         }
 
-        async function loadFromCloud(notifyIfUpdated = false) {
-            if (!cloudReady || !supabaseClient) return false;
-            setCloudStatus('syncing', 'Memuatkan...');
+        async function pushMembersToCloud() {
+            if (!cloudReady || !supabaseClient) return;
             try {
-                const { data, error } = await supabaseClient
-                    .from(SUPABASE_TABLE)
-                    .select('id, payload, updated_at');
+                repairBidirectionalRelationships();
+                setCloudStatus('syncing', 'Menyimpan ke awan...');
 
-                if (error) throw error;
+                const { data: existingRows, error: fetchErr } = await supabaseClient
+                    .from(SUPABASE_TABLE)
+                    .select('id, payload');
+                if (fetchErr) throw fetchErr;
+
+                const existingById = new Map();
+                const existingByPayloadId = new Map();
+                (existingRows || []).forEach(r => {
+                    existingById.set(String(r.id), r);
+                    if (r.payload && r.payload.id) {
+                        existingByPayloadId.set(String(r.payload.id), r);
+                    }
+                });
+
+                const idTranslationMap = new Map();
+                const keepRowIds = new Set();
+
+                for (const m of members) {
+                    const prevId = String(m.id);
+                    const matchedRow = existingById.get(prevId) || existingByPayloadId.get(prevId);
+                    const payloadObj = { ...m };
+
+                    if (matchedRow) {
+                        const rowIdStr = String(matchedRow.id);
+                        payloadObj.id = rowIdStr;
+                        const { error: updErr } = await supabaseClient
+                            .from(SUPABASE_TABLE)
+                            .update({ payload: payloadObj, updated_at: new Date().toISOString() })
+                            .eq('id', matchedRow.id);
+                        if (updErr) throw updErr;
+
+                        keepRowIds.add(rowIdStr);
+                        m.id = rowIdStr;
+                        if (prevId !== rowIdStr) {
+                            idTranslationMap.set(prevId, rowIdStr);
+                        }
+                    } else {
+                        const { data: insertedRow, error: insErr } = await supabaseClient
+                            .from(SUPABASE_TABLE)
+                            .insert([{ payload: payloadObj, updated_at: new Date().toISOString() }])
+                            .select('id')
+                            .single();
+                        if (insErr) throw insErr;
+
+                        const newRowId = String(insertedRow.id);
+                        keepRowIds.add(newRowId);
+                        m.id = newRowId;
+                        idTranslationMap.set(prevId, newRowId);
+                        await supabaseClient
+                            .from(SUPABASE_TABLE)
+                            .update({ payload: { ...m, id: newRowId } })
+                            .eq('id', insertedRow.id);
+                    }
+                }
+
+                if (idTranslationMap.size > 0) {
+                    remapMemberReferences(idTranslationMap);
+                    repairBidirectionalRelationships();
+                    for (const m of members) {
+                        await supabaseClient
+                            .from(SUPABASE_TABLE)
+                            .update({ payload: { ...m }, updated_at: new Date().toISOString() })
+                            .eq('id', m.id);
+                    }
+                    try {
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+                    } catch (e) {}
+                }
+
+                for (const r of (existingRows || [])) {
+                    const rIdStr = String(r.id);
+                    if (!keepRowIds.has(rIdStr)) {
+                        const { error: delErr } = await supabaseClient
+                            .from(SUPABASE_TABLE)
+                            .delete()
+                            .eq('id', r.id);
+                        if (delErr) throw delErr;
+                    }
+                }
 
                 setCloudStatus('connected', 'Awan Aktif');
+                renderTree();
+            } catch (err) {
+                console.warn('Gagal menyegerak ke Supabase:', err);
+                setCloudStatus('offline', 'Sandaran Lokal');
+            }
+        }
+
+        async function loadFromCloud(showFeedback = false) {
+            if (!cloudReady || !supabaseClient) {
+                if (showFeedback) showToast('Mod sandaran lokal aktif.');
+                return false;
+            }
+            try {
+                setCloudStatus('syncing', 'Memuatkan awan...');
+                const { data, error } = await supabaseClient
+                    .from(SUPABASE_TABLE)
+                    .select('id, payload')
+                    .order('id', { ascending: true });
+                if (error) throw error;
 
                 if (Array.isArray(data) && data.length > 0) {
                     const aliasMap = new Map();
-                    const cloudMembers = data
-                        .map(row => {
-                            const p = row.payload && typeof row.payload === 'object' ? row.payload : {};
-                            const rowIdStr = String(row.id);
-                            if (p.id !== undefined && p.id !== null && String(p.id) !== rowIdStr) {
-                                aliasMap.set(String(p.id), rowIdStr);
-                            }
-                            return normalizeMemberRecord({ ...p, id: rowIdStr });
-                        })
-                        .filter(Boolean);
+                    const cloudMembers = data.map(row => {
+                        const p = (row.payload && typeof row.payload === 'object') ? { ...row.payload } : {};
+                        const oldPayloadId = p.id !== undefined && p.id !== null ? String(p.id) : '';
+                        const canonicalId = String(row.id);
+                        if (oldPayloadId && oldPayloadId !== canonicalId) {
+                            aliasMap.set(oldPayloadId, canonicalId);
+                        }
+                        p.id = canonicalId;
+                        return normalizeMemberRecord(p);
+                    });
 
                     members = cloudMembers;
                     if (aliasMap.size > 0) {
@@ -1009,166 +1273,160 @@
 
                     try {
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
-                    } catch (_) {}
+                    } catch (e) {}
 
-                    selectedMemberId = null;
-                    activeGenerationFilter = null;
-                    closeProfileDrawer();
+                    setCloudStatus('connected', 'Awan Aktif');
                     renderTree();
-                    fitTreeToScreen(false);
-
-                    if (notifyIfUpdated) {
-                        showToast(`Dimuatkan ${members.length} rekod dari awan Supabase.`);
-                    }
+                    if (members.length > 0) fitTreeToScreen(true);
+                    if (showFeedback) showToast(`Disegerakkan: ${members.length} rekod dari awan.`);
                     return true;
-                } else if (members.length > 0) {
-                    await pushMembersToCloud(false);
                 }
+
+                setCloudStatus('connected', 'Awan Aktif');
+                if (showFeedback) showToast('Jadual awan Supabase sedia & kosong.');
                 return false;
             } catch (err) {
-                console.warn('Gagal memuatkan data dari Supabase:', err);
+                console.warn('Gagal memuatkan dari Supabase:', err);
                 setCloudStatus('offline', 'Sandaran Lokal');
-                if (notifyIfUpdated) {
-                    showToast('Tidak dapat menghubungi awan. Memaparkan data tempatan.');
-                }
+                if (showFeedback) showToast('Tidak dapat menyambung ke awan. Menggunakan data lokal.');
                 return false;
             }
         }
 
-        const STORAGE_KEY = 'warisanKita_tree_v4';
-
-        const MARITAL_STATUS_LIST = [
-            'Bujang',
-            'Berkahwin',
-            'Janda',
-            'Balu',
-            'Duda',
-            'Ibu Tunggal',
-            'Bapa Tunggal'
-        ];
-
-        const MALAYSIA_STATES_DISTRICTS = {
-            'Johor': ['Batu Pahat', 'Johor Bahru', 'Kluang', 'Kota Tinggi', 'Kulai', 'Mersing', 'Muar', 'Pontian', 'Segamat', 'Tangkak'],
-            'Kedah': ['Baling', 'Bandar Baharu', 'Kota Setar', 'Kuala Muda', 'Kubang Pasu', 'Kulim', 'Langkawi', 'Padang Terap', 'Pendang', 'Pokok Sena', 'Sik', 'Yan'],
-            'Kelantan': ['Bachok', 'Gua Musang', 'Jeli', 'Kecil Lojing', 'Kota Bharu', 'Kuala Krai', 'Machang', 'Pasir Mas', 'Pasir Puteh', 'Tanah Merah', 'Tumpat'],
-            'Melaka': ['Alor Gajah', 'Jasin', 'Melaka Tengah'],
-            'Negeri Sembilan': ['Jelebu', 'Jempol', 'Kuala Pilah', 'Port Dickson', 'Rembau', 'Seremban', 'Tampin'],
-            'Pahang': ['Bentong', 'Bera', 'Cameron Highlands', 'Jerantut', 'Kuantan', 'Lipis', 'Maran', 'Pekan', 'Raub', 'Rompin', 'Temerloh'],
-            'Perak': ['Bagan Datuk', 'Batang Padang', 'Hilir Perak', 'Hulu Perak', 'Kampar', 'Kerian', 'Kinta', 'Kuala Kangsar', 'Larut, Matang dan Selama', 'Manjung', 'Muallim', 'Perak Tengah'],
-            'Perlis': ['Arau', 'Kangar', 'Padang Besar'],
-            'Pulau Pinang': ['Barat Daya', 'Seberang Perai Selatan', 'Seberang Perai Tengah', 'Seberang Perai Utara', 'Timur Laut'],
-            'Sabah': ['Beaufort', 'Beluran', 'Kalabakan', 'Keningau', 'Kinabatangan', 'Kota Belud', 'Kota Kinabalu', 'Kota Marudu', 'Kuala Penyu', 'Kudat', 'Kunak', 'Lahad Datu', 'Membakut', 'Nabawan', 'Paitan', 'Papar', 'Penampang', 'Pitas', 'Putatan', 'Ranau', 'Sandakan', 'Semporna', 'Sipitang', 'Sook', 'Tambunan', 'Tawau', 'Telupid', 'Tenom', 'Tongod', 'Tuaran'],
-            'Sarawak': ['Asajaya', 'Bau', 'Belaga', 'Beluru', 'Betong', 'Bintulu', 'Bukit Mabong', 'Dalat', 'Daro', 'Gedong', 'Julau', 'Kabong', 'Kanowit', 'Kapit', 'Kuching', 'Lawas', 'Limbang', 'Lingga', 'Lubok Antu', 'Lundu', 'Marudi', 'Matu', 'Meradong', 'Miri', 'Mukah', 'Pakan', 'Pusa', 'Samarahan', 'Saratok', 'Sarikei', 'Sebauh', 'Selangau', 'Serian', 'Sibu', 'Siburan', 'Simunjan', 'Song', 'Sri Aman', 'Subis', 'Tanjung Manis', 'Tatau', 'Tebedu', 'Telang Usan'],
-            'Selangor': ['Gombak', 'Hulu Langat', 'Hulu Selangor', 'Klang', 'Kuala Langat', 'Kuala Selangor', 'Petaling', 'Sabak Bernam', 'Sepang'],
-            'Terengganu': ['Besut', 'Dungun', 'Hulu Terengganu', 'Kemaman', 'Kuala Nerus', 'Kuala Terengganu', 'Marang', 'Setiu'],
-            'W.P. Kuala Lumpur': ['Bandar Tun Razak', 'Batu', 'Bukit Bintang', 'Cheras', 'Kepong', 'Lembah Pantai', 'Segambut', 'Seputeh', 'Setiawangsa', 'Titiwangsa', 'Wangsa Maju'],
-            'W.P. Labuan': ['Labuan'],
-            'W.P. Putrajaya': ['Putrajaya']
-        };
-
-        const OTHER_LOCATION_VALUE = '__LAIN_LAIN__';
-
-        const DEFAULT_FAMILY_DATA = [
-            {
-                id: 'g1_ahmad',
-                name: 'Hj. Ahmad bin Salleh',
-                nickname: 'Tok Wan Ahmad',
-                gender: 'L',
-                maritalStatus: 'Berkahwin',
-                birthDate: '1940-03-14',
-                deathDate: '2018-08-21',
-                status: 'deceased',
-                isAdopted: false,
-                birthPlace: 'Kuala Kangsar, Perak',
-                occupation: 'Pesara Guru Besar',
-                avatarColor: 'emerald',
-                photo: '',
-                bio: 'Seorang tokoh pendidik yang amat disegani di kampung.',
-                parents: [],
-                spouses: ['g1_fatimah'],
-                marriages: { g1_fatimah: { marriageDate: '1965-08-28', divorceDate: null } },
-                collapsed: false
-            },
-            {
-                id: 'g1_fatimah',
-                name: 'Hjh. Fatimah binti Zainal',
-                nickname: 'Opah Timah',
-                gender: 'P',
-                maritalStatus: 'Balu',
-                birthDate: '1944-07-09',
-                deathDate: null,
-                status: 'alive',
-                isAdopted: false,
-                birthPlace: 'Taiping, Perak',
-                occupation: 'Suri Rumah',
-                avatarColor: 'amber',
-                photo: '',
-                bio: 'Tiang seri keluarga besar Hj. Ahmad.',
-                parents: [],
-                spouses: ['g1_ahmad'],
-                marriages: { g1_ahmad: { marriageDate: '1965-08-28', divorceDate: null } },
-                collapsed: false
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw !== null) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) {
+                        members = parsed.map(normalizeMemberRecord);
+                        repairBidirectionalRelationships();
+                        return;
+                    }
+                }
+            } catch (err) {
+                console.warn('Gagal membaca localStorage:', err);
             }
-        ];
+            members = [];
+        }
 
-        const CARD_W = 236;
-        const CARD_H = 122;
-        const SPOUSE_GAP = 32;
-        const SIBLING_GAP = 48;
-        const LEVEL_GAP_Y = 196;
+        function populateStateDropdown() {
+            const stateSelect = document.getElementById('inputBirthState');
+            if (!stateSelect) return;
+            stateSelect.innerHTML = '<option value="">-- Pilih Negeri --</option>';
+            Object.keys(MALAYSIA_DISTRICTS).forEach(stateName => {
+                const opt = document.createElement('option');
+                opt.value = stateName;
+                opt.textContent = stateName;
+                stateSelect.appendChild(opt);
+            });
+            const otherOpt = document.createElement('option');
+            otherOpt.value = OTHER_LOCATION_VALUE;
+            otherOpt.textContent = 'Lain-lain / Luar Negara';
+            stateSelect.appendChild(otherOpt);
+        }
 
-        const GENDER_STYLES = {
-            L: {
-                label: 'Lelaki',
+        function handleStateSelectionChange(preselectedDistrict = '') {
+            const stateSelect = document.getElementById('inputBirthState');
+            const districtSelect = document.getElementById('inputBirthDistrict');
+            const customWrapper = document.getElementById('customBirthPlaceWrapper');
+            const customInput = document.getElementById('inputBirthCustom');
+            if (!stateSelect || !districtSelect || !customWrapper) return;
+
+            const selectedState = stateSelect.value;
+            districtSelect.innerHTML = '<option value="">-- Pilih Daerah --</option>';
+
+            if (selectedState === OTHER_LOCATION_VALUE) {
+                districtSelect.disabled = true;
+                customWrapper.classList.remove('hidden');
+                if (customInput && !customInput.value && preselectedDistrict) {
+                    customInput.value = preselectedDistrict;
+                }
+            } else if (selectedState && MALAYSIA_DISTRICTS[selectedState]) {
+                customWrapper.classList.add('hidden');
+                if (customInput) customInput.value = '';
+                districtSelect.disabled = false;
+                MALAYSIA_DISTRICTS[selectedState].forEach(d => {
+                    const opt = document.createElement('option');
+                    opt.value = d;
+                    opt.textContent = d;
+                    if (preselectedDistrict && preselectedDistrict.toLowerCase() === d.toLowerCase()) {
+                        opt.selected = true;
+                    }
+                    districtSelect.appendChild(opt);
+                });
+            } else {
+                districtSelect.disabled = true;
+                customWrapper.classList.add('hidden');
+                if (customInput) customInput.value = '';
+            }
+        }
+
+        function resolveMemberBirthLocation(member) {
+            if (member.birthState) {
+                return {
+                    state: member.birthState,
+                    district: member.birthDistrict || '',
+                    custom: ''
+                };
+            }
+            const rawPlace = (member.birthPlace || '').trim();
+            if (!rawPlace) {
+                return { state: '', district: '', custom: '' };
+            }
+            const parts = rawPlace.split(',').map(p => p.trim()).filter(Boolean);
+            if (parts.length >= 2) {
+                const possibleState = parts[parts.length - 1];
+                const possibleDistrict = parts.slice(0, -1).join(', ');
+                const matchedState = Object.keys(MALAYSIA_DISTRICTS).find(
+                    s => s.toLowerCase() === possibleState.toLowerCase()
+                );
+                if (matchedState) {
+                    return { state: matchedState, district: possibleDistrict, custom: '' };
+                }
+            }
+            const directState = Object.keys(MALAYSIA_DISTRICTS).find(
+                s => s.toLowerCase() === rawPlace.toLowerCase()
+            );
+            if (directState) {
+                return { state: directState, district: '', custom: '' };
+            }
+            return { state: OTHER_LOCATION_VALUE, district: '', custom: rawPlace };
+        }
+
+        function getMember(id) {
+            if (id === null || id === undefined) return undefined;
+            const targetId = String(id);
+            return members.find(m => String(m.id) === targetId);
+        }
+
+        function getInitials(name) {
+            if (!name) return 'WK';
+            const parts = name.trim().split(/\s+/).filter(Boolean);
+            if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+            return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+        }
+
+        function getGenderStyle(gender) {
+            if (gender === 'P') {
+                return {
+                    bg: 'bg-rose-100',
+                    text: 'text-rose-800',
+                    border: 'border-rose-300',
+                    cardBorder: 'border-rose-200/90',
+                    topBar: 'bg-rose-500',
+                    drawerBorder: 'border-rose-300'
+                };
+            }
+            return {
                 bg: 'bg-sky-100',
                 text: 'text-sky-800',
                 border: 'border-sky-300',
-                cardBorder: 'border-sky-200/95',
+                cardBorder: 'border-sky-200/90',
+                topBar: 'bg-sky-500',
                 drawerBorder: 'border-sky-300'
-            },
-            P: {
-                label: 'Perempuan',
-                bg: 'bg-rose-100',
-                text: 'text-rose-800',
-                border: 'border-rose-300',
-                cardBorder: 'border-rose-200/95',
-                drawerBorder: 'border-rose-300'
-            }
-        };
-
-        function getGenderStyle(gender) {
-            return gender === 'P' ? GENDER_STYLES.P : GENDER_STYLES.L;
-        }
-
-        function getGenerationTheme(gen) {
-            const index = Math.max(1, Number(gen) || 1) - 1;
-            const hue = Math.round((160 + index * 137.508) % 360);
-            const isWarmYellow = hue >= 42 && hue <= 82;
-            const sat = isWarmYellow ? 84 : 66;
-            const light = isWarmYellow ? 44 : 42;
-
-            return {
-                hue,
-                dot: `hsl(${hue}, ${sat}%, ${light}%)`,
-                strip: `hsl(${hue}, ${sat}%, ${light}%)`,
-                badgeBg: `hsl(${hue}, 78%, 93%)`,
-                badgeText: `hsl(${hue}, 78%, 23%)`,
-                badgeBorder: `hsl(${hue}, 58%, 74%)`,
-                activeBg: `hsl(${hue}, 82%, 95%)`,
-                activeBorder: `hsl(${hue}, ${sat}%, ${light}%)`
             };
         }
-
-        const MALAY_MONTHS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
-        const MALAY_MONTHS_SHORT = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
-
-        let members = [];
-        let selectedMemberId = null;
-        let activeGenerationFilter = null;
-        let layoutPositions = new Map();
-        let generationMap = new Map();
-        let pendingConfirmCallback = null;
-        let camera = { x: 80, y: 80, scale: 1 };
 
         function getDeceasedHonorific(gender) {
             return gender === 'P' ? 'Almarhumah' : 'Almarhum';
@@ -1176,77 +1434,66 @@
 
         function getLifeStatusLabel(member) {
             if (!member) return 'Masih Hidup';
-            if (member.status === 'deceased') return getDeceasedHonorific(member.gender);
-            return 'Masih Hidup';
+            return member.status === 'deceased' ? getDeceasedHonorific(member.gender) : 'Masih Hidup';
         }
 
-        function parseIsoDateParts(dateStr) {
-            if (!dateStr || typeof dateStr !== 'string') return null;
-            const clean = dateStr.trim();
-            if (/^\d{4}$/.test(clean)) return { year: parseInt(clean, 10), month: null, day: null };
-            const match = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-            if (!match) return null;
-            return {
-                year: parseInt(match[1], 10),
-                month: parseInt(match[2], 10),
-                day: parseInt(match[3], 10)
-            };
+        const GENERATION_PALETTE = [
+            { dot: '#059669', badgeBg: '#ecfdf5', badgeText: '#065f46', badgeBorder: '#a7f3d0', pillBg: '#d1fae5', pillText: '#064e3b' },
+            { dot: '#2563eb', badgeBg: '#eff6ff', badgeText: '#1e40af', badgeBorder: '#bfdbfe', pillBg: '#dbeafe', pillText: '#1e3a8a' },
+            { dot: '#d97706', badgeBg: '#fffbeb', badgeText: '#92400e', badgeBorder: '#fde68a', pillBg: '#fef3c7', pillText: '#78350f' },
+            { dot: '#7c3aed', badgeBg: '#f5f3ff', badgeText: '#5b21b6', badgeBorder: '#ddd6fe', pillBg: '#ede9fe', pillText: '#4c1d95' },
+            { dot: '#db2777', badgeBg: '#fdf2f8', badgeText: '#9d174d', badgeBorder: '#fbcfe8', pillBg: '#fce7f3', pillText: '#831843' },
+            { dot: '#0d9488', badgeBg: '#f0fdfa', badgeText: '#115e59', badgeBorder: '#99f6e4', pillBg: '#ccfbf1', pillText: '#134e4a' }
+        ];
+
+        function getGenerationTheme(gen) {
+            const idx = Math.max(0, (Number(gen) || 1) - 1) % GENERATION_PALETTE.length;
+            return GENERATION_PALETTE[idx];
         }
 
-        function formatMalayDate(dateStr, shortMonth = false) {
-            const parts = parseIsoDateParts(dateStr);
-            if (!parts) return '';
-            if (!parts.month || !parts.day) return `${parts.year}`;
-            const monthArr = shortMonth ? MALAY_MONTHS_SHORT : MALAY_MONTHS;
-            return `${parts.day} ${monthArr[parts.month - 1] || ''} ${parts.year}`;
+        function formatMalayDate(dateStr, shortMonth = true) {
+            if (!dateStr) return '';
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            const year = parseInt(parts[0], 10);
+            const month = parseInt(parts[1], 10) - 1;
+            const day = parseInt(parts[2], 10);
+            const monthsShort = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
+            const monthsLong = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
+            const mName = shortMonth ? (monthsShort[month] || '') : (monthsLong[month] || '');
+            return `${day} ${mName} ${year}`;
         }
 
-        function calculateExactAge(birthStr, endStr = null) {
-            const b = parseIsoDateParts(birthStr);
-            if (!b) return null;
-            let endYear, endMonth, endDay;
-            if (endStr) {
-                const e = parseIsoDateParts(endStr);
-                if (!e) return null;
-                endYear = e.year;
-                endMonth = e.month || 12;
-                endDay = e.day || 28;
-            } else {
-                const now = new Date();
-                endYear = now.getFullYear();
-                endMonth = now.getMonth() + 1;
-                endDay = now.getDate();
-            }
-            let age = endYear - b.year;
-            if (b.month && b.day && (endMonth < b.month || (endMonth === b.month && endDay < b.day))) {
-                age -= 1;
+        function calculateExactAge(birthDateStr, endDateStr = null) {
+            if (!birthDateStr) return null;
+            const bDate = new Date(birthDateStr + 'T00:00:00');
+            if (isNaN(bDate.getTime())) return null;
+            const refDate = endDateStr ? new Date(endDateStr + 'T00:00:00') : new Date();
+            if (isNaN(refDate.getTime())) return null;
+            let age = refDate.getFullYear() - bDate.getFullYear();
+            const mDiff = refDate.getMonth() - bDate.getMonth();
+            if (mDiff < 0 || (mDiff === 0 && refDate.getDate() < bDate.getDate())) {
+                age--;
             }
             return age >= 0 ? age : 0;
         }
 
-        function calculateDurationYears(startStr, endStr = null) {
-            return calculateExactAge(startStr, endStr);
-        }
-
-        function getMember(id) {
-            if (id === null || id === undefined) return null;
-            const targetKey = String(id);
-            return members.find(m => String(m.id) === targetKey) || null;
-        }
-
-        function getInitials(name) {
-            if (!name) return 'WK';
-            const cleaned = name
-                .replace(/\b(bin|binti|hj\.?|hjh\.?|ir\.?|dr\.?|dato'?|tan sri|kapten)\b/gi, ' ')
-                .trim();
-            const parts = cleaned.split(/\s+/).filter(Boolean);
-            if (parts.length === 0) return 'WK';
-            if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-            return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+        function calculateDurationYears(startDateStr, endDateStr = null) {
+            if (!startDateStr) return null;
+            const sDate = new Date(startDateStr + 'T00:00:00');
+            if (isNaN(sDate.getTime())) return null;
+            const eDate = endDateStr ? new Date(endDateStr + 'T00:00:00') : new Date();
+            if (isNaN(eDate.getTime())) return null;
+            let years = eDate.getFullYear() - sDate.getFullYear();
+            const mDiff = eDate.getMonth() - sDate.getMonth();
+            if (mDiff < 0 || (mDiff === 0 && eDate.getDate() < sDate.getDate())) {
+                years--;
+            }
+            return years >= 0 ? years : 0;
         }
 
         function escapeHtml(str) {
-            if (str === null || str === undefined) return '';
+            if (!str) return '';
             return String(str)
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
@@ -1255,338 +1502,331 @@
                 .replace(/'/g, '&#039;');
         }
 
-        function normalizeMemberRecord(raw) {
-            const gender = raw.gender === 'P' ? 'P' : 'L';
-            let birthDate = raw.birthDate || (raw.birthYear ? `${raw.birthYear}-01-01` : '');
-            let deathDate = raw.deathDate || (raw.deathYear ? `${raw.deathYear}-01-01` : '');
-            const status = raw.status === 'deceased' ? 'deceased' : 'alive';
-            const spouses = Array.isArray(raw.spouses) ? [...new Set(raw.spouses.map(String))] : [];
-            const parents = Array.isArray(raw.parents) ? [...new Set(raw.parents.map(String))] : [];
-            let maritalStatus = raw.maritalStatus || '';
-            if (!MARITAL_STATUS_LIST.includes(maritalStatus)) {
-                maritalStatus = spouses.length > 0 ? 'Berkahwin' : 'Bujang';
-            }
-            const marriages = {};
-            if (raw.marriages && typeof raw.marriages === 'object') {
-                Object.keys(raw.marriages).forEach(spId => {
-                    const rec = raw.marriages[spId] || {};
-                    marriages[String(spId)] = {
-                        marriageDate: rec.marriageDate || '',
-                        divorceDate: rec.divorceDate || ''
-                    };
-                });
-            }
-
-            return {
-                id: String(raw.id || ('m_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6))),
-                name: (raw.name || 'Tanpa Nama').trim(),
-                nickname: (raw.nickname || '').trim(),
-                gender,
-                maritalStatus,
-                birthDate: birthDate || null,
-                deathDate: status === 'deceased' ? (deathDate || null) : null,
-                status,
-                isAdopted: Boolean(raw.isAdopted),
-                birthState: (raw.birthState || '').trim(),
-                birthDistrict: (raw.birthDistrict || '').trim(),
-                birthPlace: (raw.birthPlace || '').trim(),
-                occupation: (raw.occupation || '').trim(),
-                photo: raw.photo || '',
-                bio: (raw.bio || '').trim(),
-                parents,
-                spouses,
-                marriages,
-                collapsed: Boolean(raw.collapsed)
-            };
-        }
-
-        function populateStateDropdown() {
-            const stateSelect = document.getElementById('inputBirthState');
-            if (!stateSelect) return;
-            stateSelect.innerHTML = '<option value="">-- Pilih Negeri --</option>';
-            Object.keys(MALAYSIA_STATES_DISTRICTS).forEach(stateName => {
-                const opt = document.createElement('option');
-                opt.value = stateName;
-                opt.textContent = stateName;
-                stateSelect.appendChild(opt);
-            });
-            const otherOpt = document.createElement('option');
-            otherOpt.value = OTHER_LOCATION_VALUE;
-            otherOpt.textContent = 'Luar Negara / Lain-lain';
-            stateSelect.appendChild(otherOpt);
-        }
-
-        function handleStateSelectionChange(selectedDistrict = '') {
-            const stateVal = document.getElementById('inputBirthState').value;
-            const districtSelect = document.getElementById('inputBirthDistrict');
-            const customWrapper = document.getElementById('customBirthPlaceWrapper');
-            districtSelect.innerHTML = '<option value="">-- Pilih Daerah --</option>';
-
-            if (stateVal === OTHER_LOCATION_VALUE) {
-                districtSelect.disabled = true;
-                customWrapper.classList.remove('hidden');
-                return;
-            }
-            customWrapper.classList.add('hidden');
-            if (!stateVal || !MALAYSIA_STATES_DISTRICTS[stateVal]) {
-                districtSelect.disabled = true;
-                return;
-            }
-            districtSelect.disabled = false;
-            MALAYSIA_STATES_DISTRICTS[stateVal].forEach(dist => {
-                const opt = document.createElement('option');
-                opt.value = dist;
-                opt.textContent = dist;
-                districtSelect.appendChild(opt);
-            });
-            if (selectedDistrict && MALAYSIA_STATES_DISTRICTS[stateVal].includes(selectedDistrict)) {
-                districtSelect.value = selectedDistrict;
-            }
-        }
-
-        function resolveMemberBirthLocation(member) {
-            if (!member) return { state: '', district: '', custom: '' };
-            if (member.birthState && MALAYSIA_STATES_DISTRICTS[member.birthState]) {
-                return { state: member.birthState, district: member.birthDistrict || '', custom: '' };
-            }
-            const rawPlace = (member.birthPlace || '').trim();
-            if (!rawPlace) return { state: '', district: '', custom: '' };
-            const lowerPlace = rawPlace.toLowerCase();
-            for (const [stateName, districts] of Object.entries(MALAYSIA_STATES_DISTRICTS)) {
-                const cleanState = stateName.replace(/^w\.p\.\s*/i, '').toLowerCase();
-                if (lowerPlace.includes(stateName.toLowerCase()) || lowerPlace.includes(cleanState)) {
-                    let matchedDistrict = '';
-                    for (const dist of districts) {
-                        if (lowerPlace.includes(dist.toLowerCase())) {
-                            matchedDistrict = dist;
-                            break;
-                        }
-                    }
-                    if (!matchedDistrict && districts.length === 1) matchedDistrict = districts[0];
-                    return { state: stateName, district: matchedDistrict, custom: '' };
-                }
-            }
-            return { state: OTHER_LOCATION_VALUE, district: '', custom: rawPlace };
-        }
-
-        function saveToStorage() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
-            } catch (err) {
-                showToast('Gagal menyimpan ke storan pelayar.');
-            }
-            scheduleCloudSync();
-        }
-
-        function loadFromStorage() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (!raw) {
-                    members = [];
-                    return;
-                }
-                const parsed = JSON.parse(raw);
-                members = Array.isArray(parsed) ? parsed.map(normalizeMemberRecord) : [];
-            } catch (e) {
-                members = [];
-            }
-        }
-
         function computeGenerations() {
-            generationMap.clear();
-            if (members.length === 0) return;
-            const visiting = new Set();
+            const genMap = new Map();
+            members.forEach(m => genMap.set(m.id, 1));
 
-            function getDepth(id) {
-                const key = String(id);
-                if (generationMap.has(key)) return generationMap.get(key);
-                if (visiting.has(key)) return 1;
-                visiting.add(key);
-                const m = getMember(key);
-                if (!m || !m.parents || m.parents.length === 0) {
-                    visiting.delete(key);
-                    generationMap.set(key, 1);
-                    return 1;
-                }
-                let maxParentGen = 0;
-                m.parents.forEach(pid => {
-                    const pKey = String(pid);
-                    if (getMember(pKey)) maxParentGen = Math.max(maxParentGen, getDepth(pKey));
+            // Turunkan generasi anak supaya sentiasa lebih besar daripada ibu bapa
+            let changed = true;
+            let guard = 0;
+            while (changed && guard < 30) {
+                changed = false;
+                guard++;
+                members.forEach(m => {
+                    const currentGen = genMap.get(m.id) || 1;
+                    (m.parents || []).forEach(pid => {
+                        const parent = getMember(pid);
+                        if (parent) {
+                            const pGen = genMap.get(parent.id) || 1;
+                            if (currentGen <= pGen) {
+                                genMap.set(m.id, pGen + 1);
+                                changed = true;
+                            }
+                        }
+                    });
                 });
-                const myGen = maxParentGen + 1;
-                visiting.delete(key);
-                generationMap.set(key, myGen);
-                return myGen;
             }
 
-            members.forEach(m => getDepth(m.id));
+            // Pastikan generasi paling atas bermula dari 1
+            let minGen = Infinity;
+            members.forEach(m => {
+                const g = genMap.get(m.id) || 1;
+                if (g < minGen) minGen = g;
+            });
+            if (isFinite(minGen) && minGen !== 1) {
+                const shift = 1 - minGen;
+                members.forEach(m => genMap.set(m.id, (genMap.get(m.id) || 1) + shift));
+            }
+
+            // Selaraskan pasangan agar berada pada baris generasi yang sama
+            changed = true;
+            guard = 0;
+            while (changed && guard < 30) {
+                changed = false;
+                guard++;
+                members.forEach(m => {
+                    const mGen = genMap.get(m.id) || 1;
+                    (m.spouses || []).forEach(sid => {
+                        const sp = getMember(sid);
+                        if (sp) {
+                            const spGen = genMap.get(sp.id) || 1;
+                            const targetGen = Math.max(mGen, spGen);
+                            if (mGen !== targetGen) {
+                                genMap.set(m.id, targetGen);
+                                changed = true;
+                            }
+                            if (spGen !== targetGen) {
+                                genMap.set(sp.id, targetGen);
+                                changed = true;
+                            }
+                        }
+                    });
+                });
+            }
+
+            return genMap;
+        }
+
+        function isMemberHiddenByCollapse(memberId, childrenByParent) {
+            const visited = new Set();
+            function hasCollapsedAncestor(id) {
+                if (visited.has(id)) return false;
+                visited.add(id);
+                const m = getMember(id);
+                if (!m) return false;
+                for (const pid of (m.parents || [])) {
+                    const p = getMember(pid);
+                    if (!p) continue;
+                    if (p.collapsed) return true;
+                    const pSpouses = (p.spouses || []).map(sid => getMember(sid)).filter(Boolean);
+                    if (pSpouses.some(sp => sp.collapsed)) return true;
+                    if (hasCollapsedAncestor(p.id)) return true;
+                }
+                return false;
+            }
+            return hasCollapsedAncestor(memberId);
         }
 
         function computeTreeLayout() {
             layoutPositions.clear();
-            computeGenerations();
-            if (members.length === 0) return { units: [] };
+            generationMap = computeGenerations();
+            if (members.length === 0) return;
 
-            const placed = new Set();
-            const units = [];
+            const childrenByParent = new Map();
+            members.forEach(m => childrenByParent.set(m.id, []));
+            members.forEach(m => {
+                (m.parents || []).forEach(pid => {
+                    if (childrenByParent.has(pid)) {
+                        childrenByParent.get(pid).push(m.id);
+                    }
+                });
+            });
 
-            function buildUnitTree(primaryId, genLevel) {
-                const pKey = String(primaryId);
-                placed.add(pKey);
-                const primary = getMember(pKey);
-                const partnerIds = (primary.spouses || [])
-                    .map(String)
-                    .filter(sid => getMember(sid) && !placed.has(sid));
-                partnerIds.forEach(sid => placed.add(sid));
+            const visibleMembers = members.filter(m => !isMemberHiddenByCollapse(m.id, childrenByParent));
+            const visibleSet = new Set(visibleMembers.map(m => m.id));
+            if (visibleMembers.length === 0) return;
 
-                const unitMemberIds = [pKey, ...partnerIds];
-                const unitOwnWidth = unitMemberIds.length * CARD_W + (unitMemberIds.length - 1) * SPOUSE_GAP;
+            const visitedUnit = new Set();
+            const subtreeWidthMemo = new Map();
 
-                let childCandidates = [];
-                if (!primary.collapsed) {
-                    members.forEach(candidate => {
-                        const cKey = String(candidate.id);
-                        if (placed.has(cKey)) return;
-                        if ((candidate.parents || []).some(pid => unitMemberIds.includes(String(pid)))) {
-                            childCandidates.push(candidate);
+            function getUnitMembers(memberId) {
+                const m = getMember(memberId);
+                if (!m || !visibleSet.has(m.id)) return [];
+                const unit = [m];
+                (m.spouses || []).forEach(sid => {
+                    const sp = getMember(sid);
+                    if (sp && visibleSet.has(sp.id) && !unit.some(u => u.id === sp.id)) {
+                        unit.push(sp);
+                    }
+                });
+                unit.sort((a, b) => {
+                    if (a.gender === b.gender) return 0;
+                    return a.gender === 'L' ? -1 : 1;
+                });
+                return unit;
+            }
+
+            function getUnitChildren(unit) {
+                const unitIds = new Set(unit.map(u => u.id));
+                const childIds = new Set();
+                unit.forEach(u => {
+                    (childrenByParent.get(u.id) || []).forEach(cid => {
+                        if (!visibleSet.has(cid)) return;
+                        const child = getMember(cid);
+                        if (!child) return;
+                        const cParents = child.parents || [];
+                        const belongsToUnit = cParents.some(pid => unitIds.has(pid));
+                        if (belongsToUnit) {
+                            childIds.add(cid);
                         }
                     });
-                }
-
-                childCandidates.sort((a, b) => (a.birthDate || '9999').localeCompare(b.birthDate || '9999'));
-                const childSubtrees = [];
-                childCandidates.forEach(ch => {
-                    const cKey = String(ch.id);
-                    if (!placed.has(cKey)) childSubtrees.push(buildUnitTree(cKey, genLevel + 1));
                 });
-
-                const childrenTotalWidth = childSubtrees.length > 0
-                    ? childSubtrees.reduce((acc, st) => acc + st.width, 0) + (childSubtrees.length - 1) * SIBLING_GAP
-                    : 0;
-
-                const node = {
-                    primaryId: pKey,
-                    unitMemberIds,
-                    unitOwnWidth,
-                    genLevel,
-                    childSubtrees,
-                    childrenTotalWidth,
-                    width: Math.max(unitOwnWidth, childrenTotalWidth)
-                };
-                units.push(node);
-                return node;
+                return Array.from(childIds);
             }
 
-            const roots = members.filter(m => {
-                const hasKnownParent = (m.parents || []).some(pid => Boolean(getMember(pid)));
-                if (hasKnownParent) return false;
-                const spouseHasParent = (m.spouses || []).some(sid => {
-                    const sp = getMember(sid);
-                    return sp && (sp.parents || []).some(pid => Boolean(getMember(pid)));
-                });
-                return !spouseHasParent;
-            });
+            function measureSubtreeWidth(memberId, trail = new Set()) {
+                const unit = getUnitMembers(memberId);
+                if (unit.length === 0) return CARD_W;
+                const unitKey = unit.map(u => u.id).join('+');
+                if (trail.has(unitKey)) return unit.length * CARD_W + (unit.length - 1) * SPOUSE_GAP;
+                if (subtreeWidthMemo.has(unitKey)) return subtreeWidthMemo.get(unitKey);
 
-            roots.sort((a, b) => (a.birthDate || '9999').localeCompare(b.birthDate || '9999'));
-            const rootTrees = [];
-            roots.forEach(r => {
-                const rKey = String(r.id);
-                if (!placed.has(rKey)) rootTrees.push(buildUnitTree(rKey, generationMap.get(rKey) || 1));
-            });
-            members.forEach(m => {
-                const mKey = String(m.id);
-                if (!placed.has(mKey)) rootTrees.push(buildUnitTree(mKey, generationMap.get(mKey) || 1));
-            });
+                const nextTrail = new Set(trail);
+                nextTrail.add(unitKey);
 
-            function assignCoordinates(unitNode, leftX) {
-                const centerX = leftX + unitNode.width / 2;
-                const startCardsX = centerX - unitNode.unitOwnWidth / 2;
-                const y = (unitNode.genLevel - 1) * (CARD_H + LEVEL_GAP_Y) + 60;
-
-                unitNode.unitMemberIds.forEach((mid, idx) => {
-                    const mKey = String(mid);
-                    layoutPositions.set(mKey, {
-                        x: startCardsX + idx * (CARD_W + SPOUSE_GAP),
-                        y,
-                        gen: generationMap.get(mKey) || unitNode.genLevel
-                    });
-                });
-
-                if (unitNode.childSubtrees.length > 0) {
-                    let childCursorX = centerX - unitNode.childrenTotalWidth / 2;
-                    unitNode.childSubtrees.forEach(st => {
-                        assignCoordinates(st, childCursorX);
-                        childCursorX += st.width + SIBLING_GAP;
-                    });
+                const ownWidth = unit.length * CARD_W + (unit.length - 1) * SPOUSE_GAP;
+                const anyCollapsed = unit.some(u => u.collapsed);
+                if (anyCollapsed) {
+                    subtreeWidthMemo.set(unitKey, ownWidth);
+                    return ownWidth;
                 }
+
+                const childIds = getUnitChildren(unit).filter(cid => {
+                    const cUnit = getUnitMembers(cid).map(u => u.id).join('+');
+                    return !nextTrail.has(cUnit);
+                });
+
+                if (childIds.length === 0) {
+                    subtreeWidthMemo.set(unitKey, ownWidth);
+                    return ownWidth;
+                }
+
+                let childrenTotalW = 0;
+                childIds.forEach((cid, idx) => {
+                    childrenTotalW += measureSubtreeWidth(cid, nextTrail);
+                    if (idx < childIds.length - 1) childrenTotalW += SIBLING_GAP;
+                });
+
+                const totalW = Math.max(ownWidth, childrenTotalW);
+                subtreeWidthMemo.set(unitKey, totalW);
+                return totalW;
             }
 
-            let cursorX = 80;
-            rootTrees.forEach(rt => {
-                assignCoordinates(rt, cursorX);
-                cursorX += rt.width + 110;
+            function placeSubtree(memberId, leftX, trail = new Set()) {
+                const unit = getUnitMembers(memberId);
+                if (unit.length === 0) return;
+                const unitKey = unit.map(u => u.id).join('+');
+                if (trail.has(unitKey)) return;
+                nextTrail = new Set(trail);
+                nextTrail.add(unitKey);
+
+                unit.forEach(u => visitedUnit.add(u.id));
+
+                const subtreeW = measureSubtreeWidth(memberId, trail);
+                const ownWidth = unit.length * CARD_W + (unit.length - 1) * SPOUSE_GAP;
+                const unitStartX = leftX + (subtreeW - ownWidth) / 2;
+
+                const maxGen = Math.max(...unit.map(u => generationMap.get(u.id) || 1));
+                const y = (maxGen - 1) * LEVEL_HEIGHT + 60;
+
+                unit.forEach((u, idx) => {
+                    const ux = unitStartX + idx * (CARD_W + SPOUSE_GAP);
+                    if (!layoutPositions.has(u.id)) {
+                        layoutPositions.set(u.id, { x: ux, y });
+                    }
+                });
+
+                const anyCollapsed = unit.some(u => u.collapsed);
+                if (anyCollapsed) return;
+
+                const childIds = getUnitChildren(unit).filter(cid => {
+                    const cUnit = getUnitMembers(cid).map(u => u.id).join('+');
+                    return !nextTrail.has(cUnit);
+                });
+
+                if (childIds.length === 0) return;
+
+                let childrenTotalW = 0;
+                childIds.forEach((cid, idx) => {
+                    childrenTotalW += measureSubtreeWidth(cid, nextTrail);
+                    if (idx < childIds.length - 1) childrenTotalW += SIBLING_GAP;
+                });
+
+                const centerOfUnit = unitStartX + ownWidth / 2;
+                let cursorX = centerOfUnit - childrenTotalW / 2;
+
+                childIds.forEach(cid => {
+                    const cw = measureSubtreeWidth(cid, nextTrail);
+                    placeSubtree(cid, cursorX, nextTrail);
+                    cursorX += cw + SIBLING_GAP;
+                });
+            }
+
+            const roots = visibleMembers.filter(m => {
+                const validParents = (m.parents || []).filter(pid => visibleSet.has(pid));
+                return validParents.length === 0;
             });
 
-            return { units };
+            // Susun akar dari generasi paling atas (terkecil) ke bawah
+            roots.sort((a, b) => (generationMap.get(a.id) || 1) - (generationMap.get(b.id) || 1));
+
+            let currentRootX = 80;
+            roots.forEach(root => {
+                if (visitedUnit.has(root.id)) return;
+                const w = measureSubtreeWidth(root.id);
+                placeSubtree(root.id, currentRootX);
+                currentRootX += w + COUPLE_GROUP_GAP;
+            });
+
+            visibleMembers.forEach(m => {
+                if (!layoutPositions.has(m.id)) {
+                    const gen = generationMap.get(m.id) || 1;
+                    layoutPositions.set(m.id, {
+                        x: currentRootX,
+                        y: (gen - 1) * LEVEL_HEIGHT + 60
+                    });
+                    currentRootX += CARD_W + COUPLE_GROUP_GAP;
+                }
+            });
         }
 
-        function getActiveLineageSet(focusId) {
-            const set = new Set();
-            if (!focusId || !getMember(focusId)) return set;
-            set.add(focusId);
+        function getHighlightedSet() {
+            const related = new Set();
+            if (!selectedMemberId || !getMember(selectedMemberId)) return related;
 
-            function climbUp(id) {
+            related.add(selectedMemberId);
+
+            function collectAncestors(id, seen = new Set()) {
+                if (seen.has(id)) return;
+                seen.add(id);
                 const m = getMember(id);
                 if (!m) return;
                 (m.parents || []).forEach(pid => {
-                    if (getMember(pid) && !set.has(pid)) {
-                        set.add(pid);
-                        climbUp(pid);
+                    if (getMember(pid)) {
+                        related.add(pid);
+                        collectAncestors(pid, seen);
                     }
                 });
             }
 
-            function climbDown(id) {
+            function collectDescendants(id, seen = new Set()) {
+                if (seen.has(id)) return;
+                seen.add(id);
                 members.forEach(ch => {
-                    if ((ch.parents || []).includes(id) && !set.has(ch.id)) {
-                        set.add(ch.id);
-                        climbDown(ch.id);
+                    if ((ch.parents || []).includes(id)) {
+                        related.add(ch.id);
+                        collectDescendants(ch.id, seen);
                     }
                 });
             }
 
-            climbUp(focusId);
-            climbDown(focusId);
-            (getMember(focusId).spouses || []).forEach(sid => {
-                if (getMember(sid)) set.add(sid);
-            });
-            return set;
+            collectAncestors(selectedMemberId);
+            collectDescendants(selectedMemberId);
+
+            const sel = getMember(selectedMemberId);
+            if (sel) {
+                (sel.spouses || []).forEach(sid => {
+                    if (getMember(sid)) related.add(sid);
+                });
+            }
+
+            return related;
         }
 
         function renderTree() {
-            const emptyOverlay = document.getElementById('emptyStateOverlay');
+            computeTreeLayout();
+
             const nodesContainer = document.getElementById('nodesContainer');
-            const svgEl = document.getElementById('connectionsSvg');
+            const marriageBadgesLayer = document.getElementById('marriageBadgesLayer');
+            const svg = document.getElementById('connectionsSvg');
+            const emptyOverlay = document.getElementById('emptyStateOverlay');
             const clearHighlightBtn = document.getElementById('clearHighlightBtn');
 
             nodesContainer.innerHTML = '';
-            svgEl.innerHTML = '';
-            updateHeaderStats();
+            if (marriageBadgesLayer) marriageBadgesLayer.innerHTML = '';
+            svg.innerHTML = '';
+
+            updateStatisticsAndLegend();
 
             if (members.length === 0) {
                 emptyOverlay.classList.remove('hidden');
-                renderGenerationFilterBadges();
                 clearHighlightBtn.classList.add('hidden');
+                clearHighlightBtn.classList.remove('flex');
                 return;
             }
             emptyOverlay.classList.add('hidden');
 
-            computeTreeLayout();
-            renderGenerationFilterBadges();
-
-            const lineageSet = selectedMemberId ? getActiveLineageSet(selectedMemberId) : new Set();
-            const hasFocus = Boolean(selectedMemberId) || Boolean(activeGenerationFilter);
-
+            const hasFocus = Boolean(selectedMemberId && getMember(selectedMemberId)) || activeGenerationFilter !== null;
             if (hasFocus) {
                 clearHighlightBtn.classList.remove('hidden');
                 clearHighlightBtn.classList.add('flex');
@@ -1595,286 +1835,326 @@
                 clearHighlightBtn.classList.remove('flex');
             }
 
-            const drawnSpousePairs = new Set();
-            let svgHtml = '';
+            const highlightedSet = getHighlightedSet();
 
+            let maxRight = 1200;
+            let maxBottom = 800;
+            layoutPositions.forEach(pos => {
+                maxRight = Math.max(maxRight, pos.x + CARD_W + 260);
+                maxBottom = Math.max(maxBottom, pos.y + CARD_H + 220);
+            });
+            svg.setAttribute('width', maxRight);
+            svg.setAttribute('height', maxBottom);
+            svg.style.width = maxRight + 'px';
+            svg.style.height = maxBottom + 'px';
+            nodesContainer.style.width = maxRight + 'px';
+            nodesContainer.style.height = maxBottom + 'px';
+            if (marriageBadgesLayer) {
+                marriageBadgesLayer.style.width = maxRight + 'px';
+                marriageBadgesLayer.style.height = maxBottom + 'px';
+            }
+
+            const drawnSpousePairs = new Set();
             members.forEach(m => {
-                const mKey = String(m.id);
-                const posA = layoutPositions.get(mKey);
+                const posA = layoutPositions.get(m.id);
                 if (!posA) return;
-                (m.spouses || []).forEach(rawSpId => {
-                    const spId = String(rawSpId);
-                    const pairKey = [mKey, spId].sort().join('--');
-                    if (drawnSpousePairs.has(pairKey)) return;
+                (m.spouses || []).forEach(spId => {
                     const posB = layoutPositions.get(spId);
                     if (!posB) return;
+                    const pairKey = [m.id, spId].sort().join('::');
+                    if (drawnSpousePairs.has(pairKey)) return;
                     drawnSpousePairs.add(pairKey);
 
-                    const recA = (m.marriages && (m.marriages[spId] || m.marriages[Number(spId)])) || {};
-                    const spObj = getMember(spId);
-                    const recB = (spObj && spObj.marriages && (spObj.marriages[mKey] || spObj.marriages[Number(mKey)])) || {};
-                    const isDivorced = Boolean(recA.divorceDate || recB.divorceDate);
-                    const leftPos = posA.x < posB.x ? posA : posB;
-                    const rightPos = posA.x < posB.x ? posB : posA;
+                    const leftPos = posA.x <= posB.x ? posA : posB;
+                    const rightPos = posA.x <= posB.x ? posB : posA;
+                    const yMid = leftPos.y + CARD_H / 2;
+                    const x1 = leftPos.x + CARD_W;
+                    const x2 = rightPos.x;
 
-                    if (Math.abs(leftPos.y - rightPos.y) < 10) {
-                        const x1 = leftPos.x + CARD_W;
-                        const x2 = rightPos.x;
-                        const yMid = leftPos.y + CARD_H / 2;
-                        const cx = (x1 + x2) / 2;
-                        svgHtml += `<line x1="${x1}" y1="${yMid}" x2="${x2}" y2="${yMid}" class="spouse-connector ${isDivorced ? 'divorced' : ''}" />`;
-                        const badgeBg = isDivorced ? '#f1f5f9' : '#fef3c7';
-                        const badgeStroke = isDivorced ? '#94a3b8' : '#f59e0b';
-                        const symbol = isDivorced ? '✕' : '♥';
-                        const textColor = isDivorced ? '#64748b' : '#d97706';
-                        svgHtml += `
-                            <g class="spouse-badge">
-                                <circle cx="${cx}" cy="${yMid}" r="10" fill="${badgeBg}" stroke="${badgeStroke}" stroke-width="1.6" />
-                                <text x="${cx}" y="${yMid + 3.5}" text-anchor="middle" font-size="10.5" font-weight="bold" fill="${textColor}">${symbol}</text>
-                            </g>
-                        `;
+                    // Semak status perkahwinan/penceraian bagi garisan pasangan
+                    const mRec = (m.marriages && m.marriages[spId]) || {};
+                    const spObj = getMember(spId);
+                    const spRec = (spObj && spObj.marriages && spObj.marriages[m.id]) || {};
+                    const divorceDate = mRec.divorceDate || spRec.divorceDate || '';
+                    const isDivorced = Boolean(divorceDate);
+
+                    const isPairHighlighted = selectedMemberId && highlightedSet.has(m.id) && highlightedSet.has(spId);
+                    const isPairDimmed = hasFocus && !isPairHighlighted;
+
+                    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    line.setAttribute('x1', x1);
+                    line.setAttribute('y1', yMid);
+                    line.setAttribute('x2', x2);
+                    line.setAttribute('y2', yMid);
+                    line.setAttribute('class', `spouse-connector ${isDivorced ? 'divorced' : ''}`);
+                    if (isPairHighlighted) {
+                        line.style.stroke = '#d97706';
+                        line.style.strokeWidth = '3px';
+                    } else if (isPairDimmed) {
+                        line.style.opacity = '0.25';
                     }
+                    svg.appendChild(line);
+
+                    const midX = (x1 + x2) / 2;
+                    const badgeGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+
+                    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    circle.setAttribute('cx', midX);
+                    circle.setAttribute('cy', yMid);
+                    circle.setAttribute('r', '10');
+                    circle.setAttribute('fill', isDivorced ? '#f1f5f9' : '#fffbeb');
+                    circle.setAttribute('stroke', isDivorced ? '#94a3b8' : '#f59e0b');
+                    circle.setAttribute('stroke-width', '1.8');
+                    badgeGroup.appendChild(circle);
+
+                    const symbolText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    symbolText.setAttribute('x', midX);
+                    symbolText.setAttribute('y', yMid + 3.5);
+                    symbolText.setAttribute('text-anchor', 'middle');
+                    symbolText.setAttribute('font-size', isDivorced ? '10' : '10.5');
+                    symbolText.setAttribute('font-weight', '700');
+                    symbolText.setAttribute('fill', isDivorced ? '#64748b' : '#d97706');
+                    symbolText.textContent = isDivorced ? '✕' : '♥';
+                    badgeGroup.appendChild(symbolText);
+
+                    if (isPairDimmed) {
+                        badgeGroup.setAttribute('opacity', '0.35');
+                    }
+
+                    svg.appendChild(badgeGroup);
                 });
             });
 
             members.forEach(child => {
-                const childKey = String(child.id);
-                const childPos = layoutPositions.get(childKey);
+                const childPos = layoutPositions.get(child.id);
                 if (!childPos) return;
-                const validParents = [...new Set((child.parents || []).map(String))].filter(pid => layoutPositions.has(pid));
+                const validParents = (child.parents || []).map(pid => getMember(pid)).filter(p => p && layoutPositions.has(p.id));
                 if (validParents.length === 0) return;
 
                 let startX, startY;
                 if (validParents.length >= 2) {
-                    const p1 = layoutPositions.get(validParents[0]);
-                    const p2 = layoutPositions.get(validParents[1]);
-                    if (Math.abs(p1.y - p2.y) < 10) {
-                        const leftP = p1.x < p2.x ? p1 : p2;
-                        const rightP = p1.x < p2.x ? p2 : p1;
+                    const pPosA = layoutPositions.get(validParents[0].id);
+                    const pPosB = layoutPositions.get(validParents[1].id);
+                    const leftP = pPosA.x <= pPosB.x ? pPosA : pPosB;
+                    const rightP = pPosA.x <= pPosB.x ? pPosB : pPosA;
+                    const sameRow = Math.abs(leftP.y - rightP.y) < 10;
+                    const areSpouses = (validParents[0].spouses || []).includes(validParents[1].id);
+                    if (sameRow && areSpouses && rightP.x - (leftP.x + CARD_W) < 180) {
                         startX = (leftP.x + CARD_W + rightP.x) / 2;
                         startY = leftP.y + CARD_H / 2 + 10;
                     } else {
-                        startX = p1.x + CARD_W / 2;
-                        startY = p1.y + CARD_H;
+                        startX = (leftP.x + CARD_W / 2 + rightP.x + CARD_W / 2) / 2;
+                        startY = Math.max(leftP.y, rightP.y) + CARD_H;
                     }
                 } else {
-                    const p1 = layoutPositions.get(validParents[0]);
-                    startX = p1.x + CARD_W / 2;
-                    startY = p1.y + CARD_H;
+                    const pPos = layoutPositions.get(validParents[0].id);
+                    startX = pPos.x + CARD_W / 2;
+                    startY = pPos.y + CARD_H;
                 }
 
                 const endX = childPos.x + CARD_W / 2;
                 const endY = childPos.y;
-                const midY = startY + (endY - startY) * 0.5;
-                const radius = Math.min(14, Math.abs(endX - startX) / 2, Math.abs(endY - midY) / 2);
+                const midY = startY + (endY - startY) * 0.52;
 
-                let d = Math.abs(endX - startX) < 2
-                    ? `M ${startX} ${startY} L ${endX} ${endY}`
-                    : [
-                        `M ${startX} ${startY}`,
-                        `L ${startX} ${midY - radius}`,
-                        `Q ${startX} ${midY} ${startX + (endX > startX ? 1 : -1) * radius} ${midY}`,
-                        `L ${endX - (endX > startX ? 1 : -1) * radius} ${midY}`,
-                        `Q ${endX} ${midY} ${endX} ${midY + radius}`,
-                        `L ${endX} ${endY}`
-                    ].join(' ');
+                const d = `M ${startX} ${startY} L ${startX} ${midY} L ${endX} ${midY} L ${endX} ${endY}`;
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', d);
 
-                const isLineageLink = selectedMemberId && lineageSet.has(childKey) && validParents.some(pid => lineageSet.has(pid));
-                let linkClasses = 'tree-link';
-                if (child.isAdopted) linkClasses += ' adopted-link';
-                if (isLineageLink) linkClasses += ' highlighted';
-                else if (selectedMemberId || (activeGenerationFilter && childPos.gen !== activeGenerationFilter)) linkClasses += ' dimmed';
+                const isPathHighlighted = selectedMemberId &&
+                    highlightedSet.has(child.id) &&
+                    validParents.some(vp => highlightedSet.has(vp.id));
 
-                svgHtml += `<path d="${d}" class="${linkClasses}" />`;
+                let cls = 'tree-link';
+                if (child.isAdopted) cls += ' adopted-link';
+                if (isPathHighlighted) cls += ' highlighted';
+                else if (hasFocus) cls += ' dimmed';
+
+                path.setAttribute('class', cls);
+                svg.appendChild(path);
             });
 
-            svgEl.innerHTML = svgHtml;
-
-            layoutPositions.forEach((pos, id) => {
-                const m = getMember(id);
+            layoutPositions.forEach((pos, memberId) => {
+                const m = getMember(memberId);
                 if (!m) return;
+
+                const gen = generationMap.get(m.id) || 1;
                 const style = getGenderStyle(m.gender);
-                const genTheme = getGenerationTheme(pos.gen);
-                const isSelected = m.id === selectedMemberId;
-                const isInLineage = lineageSet.has(m.id);
+                const genTheme = getGenerationTheme(gen);
+                const isSelected = selectedMemberId === m.id;
+                const isInLineage = selectedMemberId && highlightedSet.has(m.id) && !isSelected;
+                const matchesGenFilter = activeGenerationFilter === null || gen === activeGenerationFilter;
 
-                let stateClass = '';
-                if (isSelected) stateClass = 'selected-card';
-                else if (selectedMemberId) stateClass = isInLineage ? 'lineage-card' : 'dimmed-card';
-                else if (activeGenerationFilter) stateClass = pos.gen === activeGenerationFilter ? 'lineage-card' : 'dimmed-card';
+                let cardClasses = `member-card absolute bg-white rounded-2xl border-2 ${style.cardBorder} shadow-md cursor-pointer flex flex-col justify-between overflow-hidden`;
+                if (isSelected) cardClasses += ' selected-card';
+                else if (isInLineage) cardClasses += ' lineage-card';
 
-                const bShort = formatMalayDate(m.birthDate, true);
-                const dShort = formatMalayDate(m.deathDate, true);
-                const age = calculateExactAge(m.birthDate, m.status === 'deceased' ? m.deathDate : null);
-
-                let dateLine = 'Tarikh lahir belum diisi';
-                if (m.status === 'deceased') {
-                    if (bShort && dShort) dateLine = `${bShort} – ${dShort}`;
-                    else if (dShort) dateLine = `Meninggal: ${dShort}`;
-                    else if (bShort) dateLine = `Lahir: ${bShort}`;
-                    else dateLine = getLifeStatusLabel(m);
-                } else if (bShort) {
-                    dateLine = `${bShort}${age !== null ? ` (${age} thn)` : ''}`;
-                }
-
-                const lifeBadgeHtml = m.status === 'deceased'
-                    ? `<span class="text-[9.5px] font-bold px-1.5 py-0.5 rounded-md bg-slate-200/90 text-slate-700 border border-slate-300 shrink-0">${escapeHtml(getLifeStatusLabel(m))}</span>`
-                    : `<span class="text-[9.5px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">Masih Hidup</span>`;
-
-                const adoptedBadgeHtml = m.isAdopted
-                    ? `<span class="text-[9.5px] font-bold px-1.5 py-0.5 rounded-md bg-sky-100 text-sky-800 border border-sky-200 shrink-0">Anak Angkat</span>`
-                    : '';
-
-                const maritalCardBadgeHtml = m.status !== 'deceased'
-                    ? `<span class="shrink-0 px-1.5 py-0.5 rounded-md bg-sage-100 text-emerald-900 font-semibold text-[9.5px]">${escapeHtml(m.maritalStatus || 'Bujang')}</span>`
-                    : '';
-
-                const avatarContent = m.photo
-                    ? `<img src="${escapeHtml(m.photo)}" alt="${escapeHtml(m.name)}" class="w-full h-full object-cover" />`
-                    : `<span>${escapeHtml(getInitials(m.name))}</span>`;
-
-                const directChildren = members.filter(ch => (ch.parents || []).includes(m.id));
-                const hasLeftPlacedSpouse = (m.spouses || []).some(sid => {
-                    const spPos = layoutPositions.get(sid);
-                    return spPos && Math.abs(spPos.y - pos.y) < 10 && spPos.x < pos.x;
-                });
-
-                let collapseBtnHtml = '';
-                if (directChildren.length > 0 && !hasLeftPlacedSpouse) {
-                    const iconSign = m.collapsed ? `+${directChildren.length}` : '−';
-                    collapseBtnHtml = `<button type="button" data-collapse-id="${escapeHtml(m.id)}" title="${m.collapsed ? 'Buka cabang anak' : 'Lipat cabang anak'}" class="collapse-branch-btn absolute -bottom-3 left-1/2 -translate-x-1/2 z-10 min-w-[24px] h-6 px-1.5 rounded-full bg-white hover:bg-amber-50 text-emerald-900 border border-slate-300 shadow-sm text-[11px] font-bold flex items-center justify-center transition-colors">${iconSign}</button>`;
+                if (activeGenerationFilter !== null && !matchesGenFilter) {
+                    cardClasses += ' dimmed-card';
+                } else if (selectedMemberId && !highlightedSet.has(m.id)) {
+                    cardClasses += ' dimmed-card';
                 }
 
                 const cardEl = document.createElement('div');
-                cardEl.className = `member-card absolute bg-white/95 rounded-2xl border-2 ${m.status === 'deceased' ? 'border-slate-300/95 bg-slate-50/95' : style.cardBorder} shadow-md p-3 cursor-pointer flex flex-col justify-between ${stateClass}`;
+                cardEl.className = cardClasses;
                 cardEl.style.left = `${pos.x}px`;
                 cardEl.style.top = `${pos.y}px`;
-                cardEl.dataset.memberId = m.id;
+                cardEl.dataset.id = m.id;
 
-                const topStripColor = m.status === 'deceased' ? '#94a3b8' : genTheme.strip;
+                const lifeLabel = getLifeStatusLabel(m);
+                const statusBadgeHtml = m.status === 'deceased'
+                    ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-300/80">${escapeHtml(lifeLabel)}</span>`
+                    : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700">Masih Hidup</span>`;
+
+                const adoptedPillHtml = m.isAdopted
+                    ? `<span class="text-[9.5px] font-bold px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200">Anak Angkat</span>`
+                    : '';
+
+                const ageVal = calculateExactAge(m.birthDate, m.status === 'deceased' ? m.deathDate : null);
+                const yearsText = m.birthDate
+                    ? (m.status === 'deceased'
+                        ? `${formatMalayDate(m.birthDate, true)}${m.deathDate ? ` – ${formatMalayDate(m.deathDate, true)}` : ''}${ageVal !== null ? ` (${ageVal} thn)` : ''}`
+                        : `${formatMalayDate(m.birthDate, true)}${ageVal !== null ? ` (${ageVal} thn)` : ''}`)
+                    : (m.status === 'deceased' ? (m.deathDate ? `Wafat ${formatMalayDate(m.deathDate, true)}` : 'Tarikh lahir tiada') : 'Tarikh lahir tiada');
+
+                const sublineText = m.nickname
+                    ? `"${m.nickname}"${m.occupation ? ` • ${m.occupation}` : ''}`
+                    : (m.occupation || m.birthPlace || '');
+
+                const maritalPillHtml = m.status === 'deceased'
+                    ? ''
+                    : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/70 shrink-0">${escapeHtml(m.maritalStatus || 'Bujang')}</span>`;
+
+                const avatarHtml = m.photo
+                    ? `<img src="${escapeHtml(m.photo)}" alt="${escapeHtml(m.name)}" class="w-full h-full object-cover" />`
+                    : escapeHtml(getInitials(m.name));
 
                 cardEl.innerHTML = `
-                    <div class="absolute top-0 left-3 right-3 h-1.5 rounded-b-full" style="background-color: ${topStripColor};"></div>
-                    <div class="flex items-start gap-2.5 mt-0.5">
-                        <div class="w-11 h-11 rounded-xl ${style.bg} ${style.text} border-2 ${style.border} flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden shadow-sm">
-                            ${avatarContent}
-                        </div>
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-center gap-1 flex-wrap mb-0.5">
-                                <span class="text-[9.5px] font-bold px-1.5 py-0.5 rounded-md border" style="background-color: ${genTheme.badgeBg}; color: ${genTheme.badgeText}; border-color: ${genTheme.badgeBorder};">G${pos.gen}</span>
-                                ${lifeBadgeHtml}
-                                ${adoptedBadgeHtml}
+                    <div class="h-1.5 w-full ${style.topBar}"></div>
+                    <div class="p-3 flex-1 flex flex-col justify-between min-h-0">
+                        <div class="flex items-start gap-2.5 min-w-0">
+                            <div class="w-10 h-10 rounded-xl ${style.bg} ${style.text} border ${style.border} font-bold text-sm flex items-center justify-center shrink-0 overflow-hidden">
+                                ${avatarHtml}
                             </div>
-                            <h4 class="font-bold text-xs text-slate-900 leading-tight truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</h4>
-                            <p class="text-[11px] text-amber-700 font-medium truncate">${m.nickname ? `"${escapeHtml(m.nickname)}"` : escapeHtml(m.occupation || m.maritalStatus || 'Ahli Keluarga')}</p>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1 flex-wrap mb-0.5">
+                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md border inline-flex items-center gap-1" style="background-color: ${genTheme.badgeBg}; color: ${genTheme.badgeText}; border-color: ${genTheme.badgeBorder};">
+                                        <span class="w-1.5 h-1.5 rounded-full" style="background-color: ${genTheme.dot};"></span>
+                                        G${gen}
+                                    </span>
+                                    ${statusBadgeHtml}
+                                    ${adoptedPillHtml}
+                                </div>
+                                <h4 class="font-bold text-xs sm:text-[13px] text-slate-900 leading-snug truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</h4>
+                                <p class="text-[11px] text-amber-800/90 font-medium truncate" title="${escapeHtml(sublineText)}">${escapeHtml(sublineText || '—')}</p>
+                            </div>
+                        </div>
+                        <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-1 text-[10.5px] text-slate-600">
+                            <span class="truncate font-medium" title="${escapeHtml(yearsText)}">${escapeHtml(yearsText)}</span>
+                            ${maritalPillHtml}
                         </div>
                     </div>
-                    <div class="pt-1.5 mt-1 border-t border-slate-100 flex items-center justify-between gap-1 text-[10.5px] text-slate-500">
-                        <span class="truncate font-medium" title="${escapeHtml(dateLine)}">${escapeHtml(dateLine)}</span>
-                        ${maritalCardBadgeHtml}
-                    </div>
-                    ${collapseBtnHtml}
                 `;
 
-                cardEl.addEventListener('click', (ev) => {
-                    if (ev.target.closest('.collapse-branch-btn')) return;
-                    selectMember(m.id, false);
+                cardEl.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    selectMember(m.id, true);
                 });
 
                 nodesContainer.appendChild(cardEl);
+
+                const actualCardH = Math.max(CARD_H, cardEl.offsetHeight || CARD_H);
+
+                const hasDirectChildren = members.some(ch => (ch.parents || []).includes(m.id));
+                if (hasDirectChildren) {
+                    const toggleBtn = document.createElement('button');
+                    toggleBtn.type = 'button';
+                    toggleBtn.title = m.collapsed ? 'Buka Cabang Anak' : 'Kuncupkan Cabang Anak';
+                    toggleBtn.className = 'collapse-branch-btn absolute z-10 w-6 h-6 rounded-full bg-white hover:bg-amber-50 border border-slate-300 hover:border-amber-500 shadow-sm flex items-center justify-center text-[11px] font-bold text-slate-700 hover:text-amber-800 transition-colors';
+                    toggleBtn.style.left = `${pos.x + CARD_W / 2 - 12}px`;
+                    toggleBtn.style.top = `${pos.y + actualCardH + COLLAPSE_BTN_OFFSET - 12}px`;
+                    toggleBtn.textContent = m.collapsed ? '+' : '−';
+                    toggleBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        m.collapsed = !m.collapsed;
+                        saveToStorage();
+                        renderTree();
+                    });
+                    nodesContainer.appendChild(toggleBtn);
+                }
             });
 
-            nodesContainer.querySelectorAll('.collapse-branch-btn').forEach(btn => {
-                btn.addEventListener('click', (ev) => {
-                    ev.stopPropagation();
-                    toggleCollapseBranch(btn.dataset.collapseId);
-                });
-            });
-
-            applyCameraTransform(false);
+            lucide.createIcons();
         }
 
-        function toggleCollapseBranch(memberId) {
-            const m = getMember(memberId);
-            if (!m) return;
-            const nextState = !m.collapsed;
-            m.collapsed = nextState;
-            (m.spouses || []).forEach(sid => {
-                const sp = getMember(sid);
-                if (sp) sp.collapsed = nextState;
-            });
-            saveToStorage();
-            renderTree();
-        }
+        function updateStatisticsAndLegend() {
+            const totalMembers = members.length;
+            const gens = Array.from(new Set(Array.from(generationMap.values()))).sort((a, b) => a - b);
+            const totalGens = gens.length;
 
-        function updateHeaderStats() {
-            document.getElementById('statMembers').textContent = members.length;
-            const maxGen = members.length === 0 ? 0 : Math.max(1, ...Array.from(generationMap.values(), v => v || 1));
-            document.getElementById('statGens').textContent = members.length === 0 ? 0 : maxGen;
-
-            const couplePairs = new Set();
+            const pairSet = new Set();
             members.forEach(m => {
                 (m.spouses || []).forEach(sid => {
-                    if (getMember(sid)) couplePairs.add([m.id, sid].sort().join('--'));
+                    if (getMember(sid)) pairSet.add([m.id, sid].sort().join('::'));
                 });
             });
-            document.getElementById('statCouples').textContent = couplePairs.size;
 
             const adoptedCount = members.filter(m => m.isAdopted).length;
-            const adoptedDivider = document.getElementById('statAdoptedDivider');
-            const adoptedWrap = document.getElementById('statAdoptedWrap');
-            document.getElementById('statAdopted').textContent = adoptedCount;
 
+            document.getElementById('statMembers').textContent = totalMembers;
+            document.getElementById('statGens').textContent = totalGens;
+            document.getElementById('statCouples').textContent = pairSet.size;
+
+            const adoptedWrap = document.getElementById('statAdoptedWrap');
+            const adoptedDivider = document.getElementById('statAdoptedDivider');
+            const adoptedEl = document.getElementById('statAdopted');
             if (adoptedCount > 0) {
-                adoptedDivider.classList.remove('hidden');
                 adoptedWrap.classList.remove('hidden');
                 adoptedWrap.classList.add('flex');
+                adoptedDivider.classList.remove('hidden');
+                adoptedEl.textContent = adoptedCount;
             } else {
-                adoptedDivider.classList.add('hidden');
                 adoptedWrap.classList.add('hidden');
                 adoptedWrap.classList.remove('flex');
+                adoptedDivider.classList.add('hidden');
             }
-        }
 
-        function renderGenerationFilterBadges() {
-            const container = document.getElementById('generationBadges');
-            container.innerHTML = '';
-            if (members.length === 0) {
-                container.innerHTML = `<p class="text-[11px] text-slate-400 italic">Tiada generasi untuk dipaparkan.</p>`;
+            const badgesContainer = document.getElementById('generationBadges');
+            badgesContainer.innerHTML = '';
+
+            if (gens.length === 0) {
+                badgesContainer.innerHTML = `<p class="text-slate-400 italic">Belum ada generasi direkodkan.</p>`;
                 return;
             }
-            const counts = new Map();
-            members.forEach(m => {
-                const g = generationMap.get(m.id) || 1;
-                counts.set(g, (counts.get(g) || 0) + 1);
+
+            const allBtn = document.createElement('button');
+            allBtn.type = 'button';
+            allBtn.className = `w-full px-2.5 py-1.5 rounded-xl flex items-center justify-between font-semibold transition-colors ${activeGenerationFilter === null ? 'bg-emerald-800 text-white' : 'bg-slate-100 hover:bg-slate-200/70 text-slate-700'}`;
+            allBtn.innerHTML = `<span>Semua Generasi</span><span>${totalMembers}</span>`;
+            allBtn.addEventListener('click', () => {
+                activeGenerationFilter = null;
+                renderTree();
             });
-            Array.from(counts.keys()).sort((a, b) => a - b).forEach(gen => {
-                const genTheme = getGenerationTheme(gen);
-                const isActive = activeGenerationFilter === gen;
+            badgesContainer.appendChild(allBtn);
+
+            gens.forEach(g => {
+                const count = members.filter(m => (generationMap.get(m.id) || 1) === g).length;
+                const isActive = activeGenerationFilter === g;
+                const genTheme = getGenerationTheme(g);
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = `w-full px-2.5 py-1.5 rounded-xl border text-left flex items-center justify-between transition-all ${
-                    isActive ? 'font-bold shadow-sm' : 'bg-slate-50/80 hover:bg-slate-100 border-slate-200/80 text-slate-700 font-medium'
-                }`;
-                if (isActive) {
-                    btn.style.backgroundColor = genTheme.activeBg;
-                    btn.style.borderColor = genTheme.activeBorder;
-                    btn.style.color = genTheme.badgeText;
-                }
+                btn.className = `w-full px-2.5 py-1.5 rounded-xl flex items-center justify-between font-semibold transition-colors border ${isActive ? 'bg-amber-500 text-white border-amber-600 shadow-sm' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200/80'}`;
                 btn.innerHTML = `
-                    <span class="flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${genTheme.dot};"></span>
-                        <span>Generasi ${gen}</span>
+                    <span class="inline-flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${isActive ? '#ffffff' : genTheme.dot};"></span>
+                        <span>Generasi ${g}</span>
                     </span>
-                    <span class="text-[11px] px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600">${counts.get(gen)} ahli</span>
+                    <span class="text-[11px] px-1.5 py-0.5 rounded-md" style="background-color: ${isActive ? 'rgba(255,255,255,0.22)' : genTheme.pillBg}; color: ${isActive ? '#ffffff' : genTheme.pillText};">${count}</span>
                 `;
                 btn.addEventListener('click', () => {
-                    selectedMemberId = null;
-                    closeProfileDrawer();
-                    activeGenerationFilter = activeGenerationFilter === gen ? null : gen;
+                    activeGenerationFilter = activeGenerationFilter === g ? null : g;
                     renderTree();
                 });
-                container.appendChild(btn);
+                badgesContainer.appendChild(btn);
             });
         }
 
@@ -1930,7 +2210,6 @@
             let isDragging = false;
             let startX = 0, startY = 0, movedDistance = 0;
 
-            // Keadaan sentuhan (pan 1 jari & pinch-to-zoom 2 jari) untuk skrin telefon/tablet
             let isTouching = false;
             let isPinching = false;
             let touchStartX = 0, touchStartY = 0;
@@ -1972,7 +2251,6 @@
 
             viewport.addEventListener('touchstart', (e) => {
                 if (e.touches.length === 2) {
-                    // Mulakan pinch-to-zoom dua jari
                     e.preventDefault();
                     isPinching = true;
                     isTouching = false;
@@ -2012,7 +2290,6 @@
                     const scaleRatio = currentDistance / pinchStartDistance;
                     const newScale = Math.min(Math.max(pinchStartScale * scaleRatio, 0.25), 2.2);
 
-                    // Kekalkan titik tengah cubitan supaya zum terasa semula jadi
                     const worldX = (pinchStartCenter.x - pinchStartCamera.x) / pinchStartScale;
                     const worldY = (pinchStartCenter.y - pinchStartCamera.y) / pinchStartScale;
                     camera.scale = newScale;
@@ -2033,7 +2310,6 @@
 
             viewport.addEventListener('touchend', (e) => {
                 if (e.touches.length === 1 && isPinching) {
-                    // Beralih semula ke seretan 1 jari jika sebelah jari diangkat
                     isPinching = false;
                     isTouching = true;
                     touchStartX = e.touches[0].clientX - camera.x;
@@ -2290,7 +2566,37 @@
         function renderMarriageInputsInForm(mode, targetMember) {
             const wrapper = document.getElementById('marriageFormWrapper');
             const container = document.getElementById('marriageEntriesContainer');
+            const alsoParentWrapper = document.getElementById('alsoAddOtherParentWrapper');
+            const alsoParentCheckbox = document.getElementById('inputAlsoAddOtherParent');
+            const secondParentFields = document.getElementById('secondParentFields');
+            const secondParentNameLabel = document.getElementById('secondParentNameLabel');
+            const alsoParentLabel = document.getElementById('alsoAddOtherParentLabel');
+            const secondParentNameInput = document.getElementById('inputSecondParentName');
+            const secondParentNicknameInput = document.getElementById('inputSecondParentNickname');
+
             container.innerHTML = '';
+
+            if (alsoParentWrapper && alsoParentCheckbox && secondParentFields) {
+                alsoParentCheckbox.checked = false;
+                secondParentFields.classList.add('hidden');
+                if (secondParentNameInput) secondParentNameInput.value = '';
+                if (secondParentNicknameInput) secondParentNicknameInput.value = '';
+
+                if (mode === 'add-parent' && targetMember) {
+                    const existingParents = (targetMember.parents || []).map(pid => getMember(pid)).filter(Boolean);
+                    if (existingParents.length === 0) {
+                        alsoParentWrapper.classList.remove('hidden');
+                        const firstGender = document.getElementById('inputGender').value;
+                        const otherRoleText = firstGender === 'L' ? 'Ibu' : 'Bapa';
+                        if (alsoParentLabel) alsoParentLabel.textContent = `Tambah ${otherRoleText} Sekaligus`;
+                        if (secondParentNameLabel) secondParentNameLabel.textContent = `Nama ${otherRoleText}`;
+                    } else {
+                        alsoParentWrapper.classList.add('hidden');
+                    }
+                } else {
+                    alsoParentWrapper.classList.add('hidden');
+                }
+            }
 
             if (mode === 'add-spouse' && targetMember) {
                 wrapper.classList.remove('hidden');
@@ -2529,11 +2835,20 @@
             });
 
             if (mode === 'add-child' && targetMember) {
-                const parentList = [targetMember.id];
-                if ((targetMember.spouses || []).length === 1 && getMember(targetMember.spouses[0])) {
-                    parentList.push(targetMember.spouses[0]);
+                const parentList = [String(targetMember.id)];
+                const validSpouses = (targetMember.spouses || [])
+                    .map(String)
+                    .filter(sid => {
+                        if (!getMember(sid) || parentList.includes(sid)) return false;
+                        const recA = (targetMember.marriages && targetMember.marriages[sid]) || {};
+                        const spObj = getMember(sid);
+                        const recB = (spObj && spObj.marriages && spObj.marriages[targetMember.id]) || {};
+                        return !recA.divorceDate && !recB.divorceDate;
+                    });
+                if (validSpouses.length >= 1) {
+                    parentList.push(validSpouses[0]);
                 }
-                newMember.parents = parentList;
+                newMember.parents = [...new Set(parentList)];
                 targetMember.collapsed = false;
             } else if (mode === 'add-spouse' && targetMember) {
                 newMember.spouses = [targetMember.id];
@@ -2545,20 +2860,81 @@
                 newMember.marriages[targetMember.id] = { ...mRec };
                 if (!targetMember.marriages) targetMember.marriages = {};
                 targetMember.marriages[newId] = { ...mRec };
+
+                if (!mRec.divorceDate) {
+                    const hasOtherSpouse = (targetMember.spouses || []).some(sid => sid !== newId);
+                    members.forEach(ch => {
+                        const chParents = (ch.parents || []).map(String);
+                        if (chParents.includes(String(targetMember.id)) && chParents.length === 1 && !hasOtherSpouse) {
+                            ch.parents = [...chParents, newId];
+                        }
+                    });
+                }
             } else if (mode === 'add-parent' && targetMember) {
                 if (!Array.isArray(targetMember.parents)) targetMember.parents = [];
                 if (targetMember.parents.length >= 2) {
                     showToast('Ahli ini sudah mempunyai dua orang ibu bapa.');
                     return;
                 }
-                if (targetMember.parents.length === 1) {
+
+                const alsoAddSecond = document.getElementById('inputAlsoAddOtherParent')?.checked || false;
+                const secondParentName = document.getElementById('inputSecondParentName')?.value.trim() || '';
+                const secondParentNickname = document.getElementById('inputSecondParentNickname')?.value.trim() || '';
+
+                let secondParentMember = null;
+                if (alsoAddSecond && secondParentName && targetMember.parents.length === 0) {
+                    const secondId = 'm_' + (Date.now() + 1) + '_' + Math.random().toString(36).slice(2, 6);
+                    const secondGender = gender === 'L' ? 'P' : 'L';
+                    secondParentMember = normalizeMemberRecord({
+                        id: secondId,
+                        name: secondParentName,
+                        nickname: secondParentNickname,
+                        gender: secondGender,
+                        maritalStatus: 'Berkahwin',
+                        status: 'alive',
+                        birthState,
+                        birthDistrict,
+                        birthPlace,
+                        parents: [],
+                        spouses: [newId],
+                        marriages: { [newId]: { marriageDate: null, divorceDate: null } },
+                        collapsed: false
+                    });
+                    newMember.spouses = [secondId];
+                    newMember.marriages[secondId] = { marriageDate: null, divorceDate: null };
+                } else if (targetMember.parents.length === 1) {
                     const existingParent = getMember(targetMember.parents[0]);
                     if (existingParent) {
                         if (!existingParent.spouses.includes(newId)) existingParent.spouses.push(newId);
                         newMember.spouses.push(existingParent.id);
                     }
                 }
+
                 targetMember.parents.push(newId);
+                if (secondParentMember) {
+                    targetMember.parents.push(secondParentMember.id);
+                }
+
+                const wasFirstMember = members.length === 0;
+                members.push(newMember);
+                if (secondParentMember) {
+                    members.push(secondParentMember);
+                }
+
+                repairBidirectionalRelationships();
+                const autoUpdated = newMember.status === 'deceased' ? syncSpousesOnDeath(newMember) : [];
+
+                saveToStorage();
+                closeMemberModal();
+                renderTree();
+                if (wasFirstMember) fitTreeToScreen(true);
+                selectMember(newMember.id, !wasFirstMember);
+                showToast(
+                    secondParentMember
+                        ? `${newMember.name} & ${secondParentMember.name} telah ditambah sebagai ibu bapa.`
+                        : (autoUpdated.length > 0 ? `${newMember.name} ditambah. Status pasangan: ${autoUpdated.join(', ')}.` : `${newMember.name} telah ditambah ke dalam salasilah.`)
+                );
+                return;
             }
 
             const wasFirstMember = members.length === 0;
@@ -2988,6 +3364,24 @@
             document.getElementById('inputGender').addEventListener('change', () => {
                 syncDeceasedFormLabels();
                 updatePhotoPreviewBox();
+                const alsoCb = document.getElementById('inputAlsoAddOtherParent');
+                if (alsoCb) {
+                    const firstGender = document.getElementById('inputGender').value;
+                    const otherRoleText = firstGender === 'L' ? 'Ibu' : 'Bapa';
+                    const lbl = document.getElementById('alsoAddOtherParentLabel');
+                    const nLbl = document.getElementById('secondParentNameLabel');
+                    if (lbl) lbl.textContent = `Tambah ${otherRoleText} Sekaligus`;
+                    if (nLbl) nLbl.textContent = `Nama ${otherRoleText}`;
+                }
+            });
+            document.getElementById('inputAlsoAddOtherParent')?.addEventListener('change', (e) => {
+                const fields = document.getElementById('secondParentFields');
+                if (fields) {
+                    fields.classList.toggle('hidden', !e.target.checked);
+                    if (e.target.checked) {
+                        setTimeout(() => document.getElementById('inputSecondParentName')?.focus(), 50);
+                    }
+                }
             });
             document.getElementById('inputStatus').addEventListener('change', syncDeceasedFormLabels);
             document.getElementById('inputName').addEventListener('input', updatePhotoPreviewBox);
