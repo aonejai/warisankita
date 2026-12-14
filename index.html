@@ -118,8 +118,11 @@
             fill: none;
             stroke: #d97706;
             stroke-width: 2.2px;
-            stroke-dasharray: 5 4;
             transition: stroke 0.2s ease, opacity 0.2s ease;
+        }
+        .page-connector-line.adopted-connector {
+            stroke-dasharray: 6 5;
+            stroke: #0284c7;
         }
         .page-connector-line.dimmed {
             opacity: 0.22;
@@ -2324,17 +2327,22 @@
                 const parentBottomY = Math.max(...validParents.map(vp => layoutPositions.get(vp.id).y)) + CARD_H;
                 const horizontalSpan = Math.abs(endX - startX);
                 const verticalSpan = Math.max(0, endY - parentBottomY);
-
-                const isPathHighlighted = selectedMemberId &&
+                const isPathHighlighted = Boolean(
+                    selectedMemberId &&
                     highlightedSet.has(child.id) &&
-                    validParents.some(vp => highlightedSet.has(vp.id));
+                    validParents.some(vp => highlightedSet.has(vp.id))
+                );
 
-                // Gunakan On-Page Connector khusus untuk hubungan Amirah dengan ibu bapanya
+                // Gunakan On-Page Connector khusus untuk hubungan Amirah atau Rosni dengan ibu bapanya
                 const isAmirahChild = Boolean(
                     (child.name && child.name.toLowerCase().includes('amirah')) ||
                     (child.nickname && child.nickname.toLowerCase().includes('amirah'))
                 );
-                const usePageConnector = isAmirahChild;
+                const isRosniChild = Boolean(
+                    (child.name && child.name.toLowerCase().includes('rosni')) ||
+                    (child.nickname && child.nickname.toLowerCase().includes('rosni'))
+                );
+                const usePageConnector = isAmirahChild || isRosniChild;
 
                 if (usePageConnector) {
                     const label = String.fromCharCode(65 + (connectorSeq % 26)) +
@@ -2346,12 +2354,16 @@
                     const childBadgeX = endX;
                     const childBadgeY = Math.max(parentBottomY + 54, endY - 26);
 
+                    const isAdoptedChild = Boolean(child.isAdopted);
+                    const connectorLineClass = `page-connector-line${isAdoptedChild ? ' adopted-connector' : ''}${hasFocus && !isPathHighlighted ? ' dimmed' : ''}`;
+
                     const pToChildLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
                     pToChildLine.setAttribute('x1', startX);
                     pToChildLine.setAttribute('y1', startY);
                     pToChildLine.setAttribute('x2', parentBadgeX);
                     pToChildLine.setAttribute('y2', parentBadgeY);
-                    pToChildLine.setAttribute('class', `page-connector-line ${hasFocus && !isPathHighlighted ? 'dimmed' : ''}`);
+                    pToChildLine.setAttribute('class', connectorLineClass);
+                    pToChildLine.style.strokeDasharray = isAdoptedChild ? '6 5' : 'none';
                     if (isPathHighlighted) {
                         pToChildLine.style.stroke = '#b45309';
                         pToChildLine.style.strokeWidth = '3px';
@@ -2363,7 +2375,8 @@
                     cToChildLine.setAttribute('y1', childBadgeY);
                     cToChildLine.setAttribute('x2', endX);
                     cToChildLine.setAttribute('y2', endY);
-                    cToChildLine.setAttribute('class', `page-connector-line ${hasFocus && !isPathHighlighted ? 'dimmed' : ''}`);
+                    cToChildLine.setAttribute('class', connectorLineClass);
+                    cToChildLine.style.strokeDasharray = isAdoptedChild ? '6 5' : 'none';
                     if (isPathHighlighted) {
                         cToChildLine.style.stroke = '#b45309';
                         cToChildLine.style.strokeWidth = '3px';
