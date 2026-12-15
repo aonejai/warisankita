@@ -759,6 +759,47 @@
         </div>
     </div>
 
+    <!-- ================= MODAL POPUP MESEJ REFRESH VERSI BAHARU ================= -->
+    <div id="versionRefreshModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl border border-emerald-950/15 max-w-md w-full overflow-hidden">
+            <div class="px-6 py-4 bg-gradient-to-r from-emerald-900 to-emerald-800 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-white/15 text-amber-300 flex items-center justify-center shrink-0">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-serif font-bold text-base sm:text-lg leading-tight">Kemaskini Versi WarisanKita</h3>
+                        <p class="text-[11px] text-emerald-200">Pemberitahuan penting untuk semua pengguna</p>
+                    </div>
+                </div>
+                <button id="closeVersionRefreshBtn" type="button" title="Tutup" class="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                <p>Assalamualaikum / Hai semua,</p>
+                <p>
+                    Sistem Salasilah Keluarga <strong class="text-emerald-950">WarisanKita</strong> baru sahaja dikemas kini dengan versi baharu.
+                </p>
+                <p class="bg-amber-50/90 border border-amber-200/90 text-amber-950 rounded-2xl p-3.5 text-xs">
+                    Mohon semua ahli keluarga untuk <strong>refresh</strong> halaman laman web ini (tekan <strong>Ctrl + F5</strong> di komputer atau tarik ke bawah untuk <em>refresh</em> di telefon) sebelum menambah atau menyunting sebarang maklumat supaya perubahan tidak tertimpa oleh versi lama.
+                </p>
+                <p class="text-xs text-slate-500">Terima kasih atas kerjasama semua!</p>
+            </div>
+
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200/80 flex items-center justify-end gap-2.5">
+                <button id="dismissVersionRefreshBtn" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-colors">
+                    Faham
+                </button>
+                <button id="reloadNowVersionRefreshBtn" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition-colors">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-amber-300"></i>
+                    <span>Refresh Sekarang</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- ================= NOTIFIKASI TOAST ================= -->
     <div id="toastBox" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-300">
         <div class="bg-emerald-950 text-white text-xs font-medium px-4 py-2.5 rounded-2xl shadow-xl border border-emerald-700/50 flex items-center gap-2">
@@ -769,7 +810,8 @@
 
     <!-- ================= LOGIK JAVASCRIPT APLIKASI ================= -->
     <script>
-        const STORAGE_KEY = 'warisankita_family_tree_v1';
+        const APP_DATA_VERSION = 2;
+        const STORAGE_KEY = `warisankita_family_tree_v${APP_DATA_VERSION}`;
         const SUPABASE_URL = 'https://tdviutijtxnqhbbbxagx.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_pRPuAZouJr62A-lL-_5wwQ_xJxbrlGX';
         const SUPABASE_TABLE = 'family_members';
@@ -875,31 +917,13 @@
         let pendingCloudPush = false;
         let pendingCloudPull = false;
         let lastLocalMutationAt = 0;
+        let lastSyncedSnapshot = '';
 
         const AUTO_SYNC_INTERVAL_MS = 50000; // 50 saat untuk UPDATE dan refresh data dengan database
         let remainingSyncSeconds = Math.round(AUTO_SYNC_INTERVAL_MS / 1000);
 
-        // Mengemas kini lencana status sambungan awan Supabase di bar atas
-        function setCloudStatus(state, label) {
-            const dot = document.getElementById('cloudStatusDot');
-            const text = document.getElementById('cloudStatusText');
-            const badge = document.getElementById('cloudStatusBadge');
-            if (text && label) text.textContent = label;
-            if (!dot || !badge) return;
-
-            dot.classList.remove('bg-emerald-500', 'bg-amber-400', 'bg-rose-500', 'animate-pulse');
-            badge.classList.remove('bg-emerald-50', 'text-emerald-800', 'border-emerald-200', 'bg-amber-50', 'text-amber-800', 'border-amber-200', 'bg-rose-50', 'text-rose-800', 'border-rose-200');
-
-            if (state === 'connected') {
-                dot.classList.add('bg-emerald-500');
-                badge.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
-            } else if (state === 'syncing') {
-                dot.classList.add('bg-amber-400', 'animate-pulse');
-                badge.classList.add('bg-amber-50', 'text-amber-800', 'border-amber-200');
-            } else {
-                dot.classList.add('bg-rose-500');
-                badge.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
-            }
+        function serializeMembersForComparison(list) {
+            return JSON.stringify((list || []).map(m => normalizeMemberRecord(m)));
         }
 
         // Menyeragamkan struktur rekod ahli keluarga supaya selamat digunakan di kanvas dan awan
@@ -1016,6 +1040,35 @@
         }
 
         // Memulakan sambungan klien Supabase menggunakan URL dan kunci awam yang ditetapkan
+        function setCloudStatus(state, label) {
+            const badge = document.getElementById('cloudStatusBadge');
+            const dot = document.getElementById('cloudStatusDot');
+            const text = document.getElementById('cloudStatusText');
+
+            if (text && label) {
+                text.textContent = label;
+            }
+            if (!badge || !dot) return;
+
+            badge.classList.remove(
+                'bg-emerald-50', 'text-emerald-800', 'border-emerald-200',
+                'bg-amber-50', 'text-amber-800', 'border-amber-200',
+                'bg-slate-100', 'text-slate-700', 'border-slate-200'
+            );
+            dot.classList.remove('bg-emerald-500', 'bg-amber-500', 'bg-slate-400', 'animate-pulse');
+
+            if (state === 'syncing') {
+                badge.classList.add('bg-amber-50', 'text-amber-800', 'border-amber-200');
+                dot.classList.add('bg-amber-500', 'animate-pulse');
+            } else if (state === 'offline') {
+                badge.classList.add('bg-slate-100', 'text-slate-700', 'border-slate-200');
+                dot.classList.add('bg-slate-400');
+            } else {
+                badge.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
+                dot.classList.add('bg-emerald-500');
+            }
+        }
+
         function initSupabaseClient() {
             try {
                 if (!window.supabase || typeof window.supabase.createClient !== 'function') {
@@ -1048,15 +1101,28 @@
             const nowIso = new Date().toISOString();
             const rows = members.map(m => ({
                 id: String(m.id),
-                payload: normalizeMemberRecord(m),
+                payload: {
+                    ...normalizeMemberRecord(m),
+                    _schemaVersion: APP_DATA_VERSION
+                },
                 updated_at: nowIso
             }));
 
             const { data: existingRows, error: fetchExistingErr } = await supabaseClient
                 .from(SUPABASE_TABLE)
-                .select('id');
+                .select('id, payload');
             if (fetchExistingErr) {
                 throw fetchExistingErr;
+            }
+
+            // Elakkan klien versi lama daripada memadam atau menimpa data versi skema lebih baharu
+            const hasNewerSchemaRows = (existingRows || []).some(r => {
+                const ver = Number(r && r.payload && r.payload._schemaVersion ? r.payload._schemaVersion : 1);
+                return ver > APP_DATA_VERSION;
+            });
+            if (hasNewerSchemaRows) {
+                console.warn('Kesan data versi lebih baharu di awan; muat naik disekat untuk elak menimpa data terkini.');
+                return false;
             }
 
             const currentIds = new Set(rows.map(r => String(r.id)));
@@ -1087,6 +1153,7 @@
                     throw new Error('Tiada baris dikemas kini di Supabase (semak RLS Policy).');
                 }
             }
+            lastSyncedSnapshot = serializeMembersForComparison(members);
             return true;
         }
 
@@ -1149,8 +1216,9 @@
             }
 
             // Jika pengguna baru sahaja menyunting data dan push belum selesai, tolak dahulu perubahan terkini ke awan
-            const hasPendingPush = Boolean(cloudSyncTimer) || (Date.now() - lastLocalMutationAt < 2500);
-            if (hasPendingPush && members.length > 0) {
+            const hasUnsavedLocalEdit = (Boolean(cloudSyncTimer) || (Date.now() - lastLocalMutationAt < 5000))
+                && serializeMembersForComparison(members) !== lastSyncedSnapshot;
+            if (hasUnsavedLocalEdit && members.length > 0) {
                 if (cloudSyncTimer) {
                     clearTimeout(cloudSyncTimer);
                     cloudSyncTimer = null;
@@ -1181,6 +1249,7 @@
 
                     members = loaded;
                     repairBidirectionalRelationships();
+                    lastSyncedSnapshot = serializeMembersForComparison(members);
 
                     try {
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
@@ -1277,12 +1346,15 @@
                     clearTimeout(cloudSyncTimer);
                     cloudSyncTimer = null;
                 }
-                if (members.length > 0) {
+                // Hanya push ke database jika terdapat perubahan tempatan baharu daripada sesi ini
+                const hasLocalChangesToPush = members.length > 0
+                    && lastLocalMutationAt > 0
+                    && serializeMembersForComparison(members) !== lastSyncedSnapshot;
+                if (hasLocalChangesToPush) {
                     const pushed = await pushMembersToCloudInternal();
                     if (!pushed) {
                         return;
                     }
-                    lastLocalMutationAt = Date.now();
                 }
                 await loadFromCloudInternal(false);
             } finally {
@@ -3950,6 +4022,38 @@
                 closeConfirmModal();
                 if (typeof fn === 'function') fn();
             });
+
+            // Mengurus popup mesej refresh kepada pengguna versi lama
+            const VERSION_POPUP_SEEN_KEY = `warisankita_refresh_notice_seen_v${APP_DATA_VERSION}`;
+            const versionModal = document.getElementById('versionRefreshModal');
+            const closeVersionModal = (markSeen = true) => {
+                if (versionModal) versionModal.classList.add('hidden');
+                if (markSeen) {
+                    try {
+                        localStorage.setItem(VERSION_POPUP_SEEN_KEY, '1');
+                    } catch (err) {
+                        console.warn('Gagal menyimpan status notifikasi refresh:', err);
+                    }
+                }
+            };
+
+            document.getElementById('closeVersionRefreshBtn')?.addEventListener('click', () => closeVersionModal(true));
+            document.getElementById('dismissVersionRefreshBtn')?.addEventListener('click', () => closeVersionModal(true));
+            document.getElementById('reloadNowVersionRefreshBtn')?.addEventListener('click', () => {
+                closeVersionModal(true);
+                window.location.reload();
+            });
+            versionModal?.addEventListener('click', (e) => {
+                if (e.target === versionModal) closeVersionModal(true);
+            });
+
+            try {
+                if (!localStorage.getItem(VERSION_POPUP_SEEN_KEY) && versionModal) {
+                    versionModal.classList.remove('hidden');
+                }
+            } catch (err) {
+                if (versionModal) versionModal.classList.remove('hidden');
+            }
 
             window.addEventListener('resize', () => applyCameraTransform(false));
         });
