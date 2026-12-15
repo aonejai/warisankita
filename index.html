@@ -268,6 +268,10 @@
                         <i data-lucide="file-text" class="w-4 h-4 text-emerald-700"></i>
                         <span>Eksport Ringkasan Teks</span>
                     </button>
+                    <button id="copySummaryClipboardBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-slate-700 hover:text-emerald-800">
+                        <i data-lucide="copy" class="w-4 h-4 text-amber-600"></i>
+                        <span>Salin Ringkasan Ke Clipboard</span>
+                    </button>
                     <button id="printSummaryBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-slate-700 hover:text-emerald-800">
                         <i data-lucide="printer" class="w-4 h-4 text-slate-700"></i>
                         <span>Cetak Ringkasan Salasilah</span>
@@ -443,6 +447,12 @@
             </div>
 
             <div class="flex-1 overflow-y-auto p-6 space-y-6">
+                <!-- Peringatan ulang tahun lahir atau perkahwinan pada bulan semasa -->
+                <div id="drawerAnniversaryBanner" class="hidden rounded-2xl p-3.5 bg-amber-50 border border-amber-300/90 text-amber-950 text-xs flex items-start gap-2.5">
+                    <i data-lucide="cake" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+                    <div id="drawerAnniversaryText" class="leading-relaxed font-medium"></div>
+                </div>
+
                 <div>
                     <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">Kembangkan Cabang Keluarga</h3>
                     <div class="grid grid-cols-3 gap-2">
@@ -1775,6 +1785,37 @@
             return member.status === 'deceased' ? getDeceasedHonorific(member.gender) : 'Masih Hidup';
         }
 
+        // Menyelaraskan label status meninggal dunia, tarikh wafat, dan medan status perkahwinan dalam borang
+        function syncDeceasedFormLabels() {
+            const genderEl = document.getElementById('inputGender');
+            const statusEl = document.getElementById('inputStatus');
+            const deceasedOpt = document.getElementById('deceasedOptionLabel');
+            const deathWrapper = document.getElementById('deathDateWrapper');
+            const honorificPreview = document.getElementById('deceasedHonorificPreview');
+            const maritalSelect = document.getElementById('inputMaritalStatus');
+            const maritalHint = document.getElementById('maritalDisabledHint');
+
+            const gender = genderEl && genderEl.value === 'P' ? 'P' : 'L';
+            const honorific = getDeceasedHonorific(gender);
+            const isDeceased = statusEl && statusEl.value === 'deceased';
+
+            if (deceasedOpt) {
+                deceasedOpt.textContent = `${honorific} (Meninggal Dunia)`;
+            }
+            if (honorificPreview) {
+                honorificPreview.textContent = `Status: ${honorific}`;
+            }
+            if (deathWrapper) {
+                deathWrapper.classList.toggle('hidden', !isDeceased);
+            }
+            if (maritalSelect) {
+                maritalSelect.disabled = Boolean(isDeceased);
+            }
+            if (maritalHint) {
+                maritalHint.classList.toggle('hidden', !isDeceased);
+            }
+        }
+
         const GENERATION_PALETTE = [
             { dot: '#059669', badgeBg: '#ecfdf5', badgeText: '#065f46', badgeBorder: '#a7f3d0', pillBg: '#d1fae5', pillText: '#064e3b' },
             { dot: '#2563eb', badgeBg: '#eff6ff', badgeText: '#1e40af', badgeBorder: '#bfdbfe', pillBg: '#dbeafe', pillText: '#1e3a8a' },
@@ -2859,7 +2900,93 @@
             return lines.join('\n');
         }
 
-        // Memuat turun ringkasan teks salasilah (.txt)
+        // Menyalin ringkasan teks salasilah ke papan klip (clipboard)
+        async function copyFamilySummaryToClipboard() {
+            if (members.length === 0) {
+                showToast('Tiada data salasilah untuk disalin.');
+                return;
+            }
+            const summaryText = buildFamilySummaryText();
+            try {
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    await navigator.clipboard.writeText(summaryText);
+                    showToast('Ringkasan salasilah berjaya disalin ke clipboard.');
+                    return;
+                }
+            } catch (err) {
+                console.warn('Clipboard API tidak tersedia, menggunakan kaedah sandaran:', err);
+            }
+            try {
+                const helper = document.createElement('textarea');
+                helper.value = summaryText;
+                helper.setAttribute('readonly', '');
+                helper.style.position = 'fixed';
+                helper.style.opacity = '0';
+                document.body.appendChild(helper);
+                helper.select();
+                document.execCommand('copy');
+                document.body.removeChild(helper);
+                showToast('Ringkasan salasilah berjaya disalin ke clipboard.');
+            } catch (fallbackErr) {
+                showToast('Gagal menyalin ringkasan ke clipboard.');
+            }
+        }
+
+        // Mencari rekod ahli berpotensi pendua berdasarkan nama penuh yang hampir sama
+        function findDuplicateMemberName(candidateName, excludeMemberId = '') {
+            const normalized = String(candidateName || '').trim().toLowerCase().replace(/\s+/g, ' ');
+            if (!normalized) return null;
+            return members.find(m => {
+                if (excludeMemberId && String(m.id) === String(excludeMemberId)) return false;
+                const existingNorm = String(m.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+                return existingNorm === normalized;
+            }) || null;
+        }
+
+        // Mengumpul maklumat peringatan ulang tahun lahir atau perkahwinan pada bulan semasa
+        function getCurrentMonthAnniversaryNotes(member) {
+            if (!member) return [];
+            const now = new Date();
+            const currentMonth = now.getMonth() + 1;
+            const currentYear = now.getFullYear();
+            const notes = [];
+
+            if (member.birthDate) {
+                const bParts = String(member.birthDate).split('-');
+                if (bParts.length === 3) {
+                    const bMonth = parseInt(bParts[1], 10);
+                    const bYear = parseInt(bParts[0], 10);
+                    if (bMonth === currentMonth) {
+                        const ageNow = !Number.isNaN(bYear) ? Math.max(0, currentYear - bYear) : null;
+                        if (member.status === 'deceased') {
+                            notes.push(`Bulan kelahiran ${member.name} (${formatMalayDate(member.birthDate, false)}).`);
+                        } else {
+                            notes.push(`Ulang tahun kelahiran pada bulan ini (${formatMalayDate(member.birthDate, false)})${ageNow !== null ? ` — ke-${ageNow} tahun` : ''}.`);
+                        }
+                    }
+                }
+            }
+
+            (member.spouses || []).forEach(spId => {
+                const sp = getMember(spId);
+                const rec = (member.marriages && member.marriages[spId]) || (sp && sp.marriages && sp.marriages[member.id]) || {};
+                if (rec.marriageDate && !rec.divorceDate) {
+                    const mParts = String(rec.marriageDate).split('-');
+                    if (mParts.length === 3) {
+                        const mMonth = parseInt(mParts[1], 10);
+                        const mYear = parseInt(mParts[0], 10);
+                        if (mMonth === currentMonth) {
+                            const annivYears = !Number.isNaN(mYear) ? Math.max(0, currentYear - mYear) : null;
+                            notes.push(`Ulang tahun perkahwinan bersama ${sp ? sp.name : 'pasangan'} pada bulan ini (${formatMalayDate(rec.marriageDate, false)})${annivYears !== null ? ` — ke-${annivYears} tahun` : ''}.`);
+                        }
+                    }
+                }
+            });
+
+            return notes;
+        }
+
+        // Memuat turun ringkasan teks salasilah ke fail .txt
         function exportFamilySummaryTxt() {
             if (members.length === 0) {
                 showToast('Tiada data salasilah untuk dieksport.');
@@ -3184,98 +3311,16 @@
             document.getElementById('drawerOccupation').textContent = m.occupation || 'Belum direkodkan';
             document.getElementById('drawerBio').textContent = m.bio || 'Tiada catatan kisah atau kenangan buat masa ini.';
 
-            const marriageWrapper = document.getElementById('drawerMarriageWrapper');
-            const marriageList = document.getElementById('drawerMarriageList');
-            marriageList.innerHTML = '';
-
-            const validSpouses = (m.spouses || []).map(sid => getMember(sid)).filter(Boolean);
-            if (validSpouses.length > 0) {
-                marriageWrapper.classList.remove('hidden');
-                validSpouses.forEach(sp => {
-                    const rec = (m.marriages && m.marriages[sp.id]) || (sp.marriages && sp.marriages[m.id]) || {};
-                    const mDateFormatted = formatMalayDate(rec.marriageDate, false);
-                    const dDateFormatted = formatMalayDate(rec.divorceDate, false);
-                    let endRef = rec.divorceDate || ((m.status === 'deceased' && m.deathDate) ? m.deathDate : ((sp.status === 'deceased' && sp.deathDate) ? sp.deathDate : null));
-                    const durationYears = rec.marriageDate ? calculateDurationYears(rec.marriageDate, endRef) : null;
-                    const box = document.createElement('div');
-                    box.className = 'p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80 text-xs space-y-1.5';
-                    box.innerHTML = `
-                        <div class="font-bold text-emerald-950 truncate">Pasangan: ${escapeHtml(sp.name)}${sp.status === 'deceased' ? ` (${escapeHtml(getLifeStatusLabel(sp))})` : ''}</div>
-                        <div class="text-slate-600 space-y-0.5">
-                            <p><span class="font-semibold text-slate-700">Tarikh Kahwin:</span> ${mDateFormatted ? escapeHtml(mDateFormatted) : '<span class="italic text-slate-400">Tidak dinyatakan</span>'}${durationYears !== null ? ` <span class="text-amber-800 font-semibold">(${durationYears} thn)</span>` : ''}</p>
-                            ${dDateFormatted ? `<p><span class="font-semibold text-rose-700">Tarikh Cerai:</span> ${escapeHtml(dDateFormatted)}</p>` : ''}
-                        </div>
-                    `;
-                    marriageList.appendChild(box);
-                });
-            } else {
-                marriageWrapper.classList.add('hidden');
-            }
-
-            const relContainer = document.getElementById('drawerRelations');
-            relContainer.innerHTML = '';
-            const relations = [];
-            (m.parents || []).forEach(pid => {
-                const p = getMember(pid);
-                if (p) relations.push({ member: p, role: p.gender === 'P' ? (m.isAdopted ? 'Ibu Angkat' : 'Ibu') : (m.isAdopted ? 'Bapa Angkat' : 'Bapa') });
-            });
-            validSpouses.forEach(sp => relations.push({ member: sp, role: 'Pasangan' }));
-            members.filter(ch => (ch.parents || []).includes(m.id)).forEach(ch => {
-                relations.push({ member: ch, role: ch.isAdopted ? 'Anak Angkat' : (ch.gender === 'P' ? 'Anak Perempuan' : 'Anak Lelaki') });
-            });
-
-            if (relations.length === 0) {
-                relContainer.innerHTML = `<p class="text-xs text-slate-400 italic">Belum ada hubungan keluarga yang dipautkan.</p>`;
-            } else {
-                relations.forEach(({ member: relM, role }) => {
-                    const relStyle = getGenderStyle(relM.gender);
-                    const row = document.createElement('button');
-                    row.type = 'button';
-                    row.className = 'w-full p-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200/80 flex items-center justify-between gap-2.5 text-left transition-colors';
-                    row.innerHTML = `
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <div class="w-8 h-8 rounded-lg ${relStyle.bg} ${relStyle.text} border ${relStyle.border} font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden">
-                                ${relM.photo ? `<img src="${escapeHtml(relM.photo)}" class="w-full h-full object-cover" />` : escapeHtml(getInitials(relM.name))}
-                            </div>
-                            <div class="min-w-0">
-                                <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(relM.name)}</p>
-                                <p class="text-[11px] text-emerald-700 font-medium">${escapeHtml(role)}</p>
-                            </div>
-                        </div>
-                        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
-                    `;
-                    row.addEventListener('click', () => selectMember(relM.id, true));
-                    relContainer.appendChild(row);
-                });
-            }
-
-            lucide.createIcons();
-        }
-
-        function syncDeceasedFormLabels() {
-            const gender = document.getElementById('inputGender').value;
-            const status = document.getElementById('inputStatus').value;
-            const honorific = getDeceasedHonorific(gender);
-            const deceasedOpt = document.getElementById('deceasedOptionLabel');
-            const previewBadge = document.getElementById('deceasedHonorificPreview');
-            const deathWrapper = document.getElementById('deathDateWrapper');
-            const maritalSelect = document.getElementById('inputMaritalStatus');
-            const maritalHint = document.getElementById('maritalDisabledHint');
-
-            if (deceasedOpt) {
-                deceasedOpt.textContent = `${honorific} (Meninggal Dunia)`;
-            }
-            if (previewBadge) {
-                previewBadge.textContent = `Status: ${honorific}`;
-            }
-            if (deathWrapper) {
-                deathWrapper.classList.toggle('hidden', status !== 'deceased');
-            }
-            if (maritalSelect) {
-                const isDeceased = status === 'deceased';
-                maritalSelect.disabled = isDeceased;
-                if (maritalHint) {
-                    maritalHint.classList.toggle('hidden', !isDeceased);
+            const annivBanner = document.getElementById('drawerAnniversaryBanner');
+            const annivText = document.getElementById('drawerAnniversaryText');
+            const monthNotes = getCurrentMonthAnniversaryNotes(m);
+            if (annivBanner && annivText) {
+                if (monthNotes.length > 0) {
+                    annivBanner.classList.remove('hidden');
+                    annivText.innerHTML = monthNotes.map(note => `<div>• ${escapeHtml(note)}</div>`).join('');
+                } else {
+                    annivBanner.classList.add('hidden');
+                    annivText.innerHTML = '';
                 }
             }
         }
@@ -3633,11 +3678,16 @@
                 return;
             }
 
+            const duplicateMatch = findDuplicateMemberName(name, mode === 'edit' && targetMember ? targetMember.id : '');
+            if (duplicateMatch) {
+                showToast(`Perhatian: Nama "${duplicateMatch.name}" sudah wujud dalam salasilah.`);
+            }
+
             if (mode === 'edit' && targetMember) {
                 targetMember.name = name;
                 targetMember.nickname = document.getElementById('inputNickname').value.trim();
                 targetMember.gender = gender;
-                if (status === 'alive') targetMember.maritalStatus = maritalStatus;
+                targetMember.maritalStatus = maritalStatus;
                 targetMember.birthDate = birthDate;
                 targetMember.status = status;
                 targetMember.deathDate = deathDate;
@@ -3651,11 +3701,17 @@
 
                 if (!targetMember.marriages) targetMember.marriages = {};
                 Object.keys(marriageInputs).forEach(spId => {
-                    targetMember.marriages[spId] = marriageInputs[spId];
-                    const sp = getMember(spId);
-                    if (sp) {
-                        if (!sp.marriages) sp.marriages = {};
-                        sp.marriages[targetMember.id] = { ...marriageInputs[spId] };
+                    const rec = marriageInputs[spId];
+                    const spObj = getMember(spId);
+                    if (rec.marriageDate || rec.divorceDate) {
+                        targetMember.marriages[spId] = { ...rec };
+                        if (spObj) {
+                            if (!spObj.marriages) spObj.marriages = {};
+                            spObj.marriages[targetMember.id] = { ...rec };
+                        }
+                    } else {
+                        delete targetMember.marriages[spId];
+                        if (spObj && spObj.marriages) delete spObj.marriages[targetMember.id];
                     }
                 });
 
@@ -4064,12 +4120,20 @@
                     resultsBox.classList.add('hidden');
                     return;
                 }
-                const matched = members.filter(m =>
-                    (m.name && m.name.toLowerCase().includes(q)) ||
-                    (m.nickname && m.nickname.toLowerCase().includes(q)) ||
-                    (m.birthPlace && m.birthPlace.toLowerCase().includes(q)) ||
-                    (m.occupation && m.occupation.toLowerCase().includes(q))
-                );
+                const matched = members.filter(m => {
+                    const lifeText = getLifeStatusLabel(m).toLowerCase();
+                    const adoptedText = m.isAdopted ? 'anak angkat' : 'anak kandung';
+                    const ageVal = calculateExactAge(m.birthDate, m.status === 'deceased' ? m.deathDate : null);
+                    const ageText = ageVal !== null ? `${ageVal} tahun ${ageVal}` : '';
+                    return (m.name && m.name.toLowerCase().includes(q)) ||
+                        (m.nickname && m.nickname.toLowerCase().includes(q)) ||
+                        (m.birthPlace && m.birthPlace.toLowerCase().includes(q)) ||
+                        (m.birthDate && m.birthDate.toLowerCase().includes(q)) ||
+                        (m.occupation && m.occupation.toLowerCase().includes(q)) ||
+                        lifeText.includes(q) ||
+                        adoptedText.includes(q) ||
+                        ageText.includes(q);
+                });
                 resultsBox.classList.remove('hidden');
                 if (matched.length === 0) {
                     resultsBox.innerHTML = `<div class="px-4 py-3 text-xs text-slate-500">Tiada ahli sepadan dengan "${escapeHtml(input.value)}".</div>`;
@@ -4245,6 +4309,7 @@
             });
 
             document.getElementById('exportSummaryTxtBtn')?.addEventListener('click', exportFamilySummaryTxt);
+            document.getElementById('copySummaryClipboardBtn')?.addEventListener('click', copyFamilySummaryToClipboard);
             document.getElementById('printSummaryBtn')?.addEventListener('click', printFamilySummary);
 
             document.getElementById('emptyAddFirstBtn').addEventListener('click', () => openMemberModal('add-root'));
