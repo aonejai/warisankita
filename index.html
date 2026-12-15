@@ -1157,11 +1157,14 @@
         }
 
         function resolveOwnerDisplayName(email = '', metaName = '') {
-            const cleanMeta = String(metaName || accessState.currentUserName || '').trim();
-            if (cleanMeta) return cleanMeta;
+            const cleanMeta = String(metaName || '').trim();
             const norm = normalizeGmailAddress(email || accessState.currentUserEmail);
             if (norm && accessState.emailOwnerNames && accessState.emailOwnerNames[norm]) {
                 return String(accessState.emailOwnerNames[norm]).trim();
+            }
+            if (cleanMeta) return cleanMeta;
+            if (norm && norm === normalizeGmailAddress(accessState.currentUserEmail) && accessState.currentUserName) {
+                return String(accessState.currentUserName).trim();
             }
             return formatNameFromEmailAddress(norm);
         }
@@ -1368,30 +1371,8 @@
             accessState.superadminVerified = (verifiedEmail === lockedSuper);
             saveAccessControlState();
             refreshAccessRoleUI();
-        }
-
-        async function startGoogleOAuthSignIn(preferredEmail = '') {
-            if (!cloudReady || !supabaseClient || !supabaseClient.auth || typeof supabaseClient.auth.signInWithOAuth !== 'function') {
-                showToast('Sambungan Supabase Auth tidak aktif. Semak konfigurasi Supabase.');
-                return;
-            }
-            try {
-                const redirectTo = `${window.location.origin}${window.location.pathname}`;
-                const options = { redirectTo };
-                if (preferredEmail && isValidGmailFormat(preferredEmail)) {
-                    options.queryParams = { login_hint: preferredEmail };
-                }
-                const { error } = await supabaseClient.auth.signInWithOAuth({
-                    provider: 'google',
-                    options
-                });
-                if (error) {
-                    throw error;
-                }
-            } catch (err) {
-                console.warn('Gagal memulakan log masuk Google OAuth:', err);
-                const msg = err && err.message ? err.message : 'Ralat log masuk Google';
-                showToast(`Gagal log masuk Google: ${msg}`);
+            if (googleFullName && cloudReady && supabaseClient && isSuperadminUser()) {
+                pushRoleConfigToCloud();
             }
         }
 
@@ -1405,10 +1386,37 @@
                     }
                 }
                 if (typeof supabaseClient.auth.onAuthStateChange === 'function') {
-                    supabaseClient.auth.onAuthStateChange((event, session) => {
+                    supabaseClient.auth.onAuthStateChange(async (event, session) => {
                         if (session && session.user) {
                             applyAuthenticatedGoogleUser(session.user);
                             if (event === 'SIGNED_IN') {
+                                if (cloudReady && supabaseClient) {
+                                    await loadFromCloud(false);
+                                    const verifiedEmail = normalizeGmailAddress(session.user.email);
+                                    const meta = (session.user.user_metadata && typeof session.user.user_metadata === 'object') ? session.user.user_metadata : {};
+                                    const identityData = (Array.isArray(session.user.identities) && session.user.identities[0] && session.user.identities[0].identity_data && typeof session.user.identities[0].identity_data === 'object')
+                                        ? session.user.identities[0].identity_data
+                                        : {};
+                                    const googleFullName = String(
+                                        meta.full_name ||
+                                        meta.name ||
+                                        meta.given_name ||
+                                        identityData.full_name ||
+                                        identityData.name ||
+                                        identityData.given_name ||
+                                        ''
+                                    ).trim();
+                                    if (googleFullName) {
+                                        accessState.emailOwnerNames[verifiedEmail] = googleFullName;
+                                        accessState.currentUserName = googleFullName;
+                                        saveAccessControlState();
+                                        refreshAccessRoleUI();
+                                    }
+                                    if (isSuperadminUser()) {
+                                        await pushRoleConfigToCloud();
+                                    }
+                                    renderTree();
+                                }
                                 showToast(`Log masuk Google berjaya: ${normalizeGmailAddress(session.user.email)}`);
                             }
                         } else if (event === 'SIGNED_OUT') {
