@@ -923,7 +923,7 @@
         let lastSyncedSnapshot = '';
 
         const AUTO_SYNC_INTERVAL_MS = 50000; // 50 saat untuk UPDATE dan refresh data dengan database
-        const GITHUB_INDEX_CHECK_INTERVAL_MS = 30000; // Semak perubahan index.html di GitHub setiap 30 saat
+        const GITHUB_INDEX_CHECK_INTERVAL_MS = 10000; // Semak perubahan index.html di GitHub setiap 10 saat
         let remainingSyncSeconds = Math.round(AUTO_SYNC_INTERVAL_MS / 1000);
 
         function serializeMembersForComparison(list) {
@@ -1394,13 +1394,27 @@
 
         // Menyemak sama ada fail index.html di pelayan / GitHub telah berubah semasa sesi aktif
         function computeSimpleContentHash(text) {
+            // Buang token timestamp dinamik supaya perbandingan kandungan HTML stabil antara semakan
+            const normalizedText = String(text || '').replace(/_vcheck=\d+/g, '_vcheck=0');
             let hash = 2166136261;
-            const str = String(text || '');
-            for (let i = 0; i < str.length; i++) {
-                hash ^= str.charCodeAt(i);
+            for (let i = 0; i < normalizedText.length; i++) {
+                hash ^= normalizedText.charCodeAt(i);
                 hash = Math.imul(hash, 16777619);
             }
             return (hash >>> 0).toString(16);
+        }
+
+        function showVersionRefreshPopup(toastMessage = 'Versi baharu index.html dikesan. Sila refresh halaman.') {
+            const versionModal = document.getElementById('versionRefreshModal');
+            if (versionModal && versionModal.classList.contains('hidden')) {
+                versionModal.classList.remove('hidden');
+                if (typeof lucide !== 'undefined' && lucide && typeof lucide.createIcons === 'function') {
+                    lucide.createIcons();
+                }
+                if (typeof showToast === 'function' && toastMessage) {
+                    showToast(toastMessage);
+                }
+            }
         }
 
         async function checkRemoteIndexHtmlUpdate(isInitialBaseline = false) {
@@ -1421,8 +1435,8 @@
                 });
                 if (!response || !response.ok) return;
 
-                const etag = response.headers.get('etag') || '';
-                const lastModified = response.headers.get('last-modified') || '';
+                const etag = (response.headers.get('etag') || '').trim();
+                const lastModified = (response.headers.get('last-modified') || '').trim();
                 const htmlText = await response.text();
                 const bodyHash = computeSimpleContentHash(htmlText);
                 const signature = `${etag}|${lastModified}|${bodyHash}`;
@@ -1436,12 +1450,7 @@
                     lastKnownIndexSignature = signature;
                     if (!hasPromptedRemoteIndexChange) {
                         hasPromptedRemoteIndexChange = true;
-                        const versionModal = document.getElementById('versionRefreshModal');
-                        if (versionModal && versionModal.classList.contains('hidden')) {
-                            versionModal.classList.remove('hidden');
-                            lucide.createIcons();
-                            showToast('Versi baharu index.html dikesan. Sila refresh halaman.');
-                        }
+                        showVersionRefreshPopup('Versi baharu index.html dikesan. Sila refresh halaman.');
                     }
                 }
             } catch (err) {
