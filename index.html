@@ -264,6 +264,14 @@
                         <i data-lucide="download" class="w-4 h-4 text-amber-600"></i>
                         <span>Eksport Fail JSON</span>
                     </button>
+                    <button id="exportSummaryTxtBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-slate-700 hover:text-emerald-800">
+                        <i data-lucide="file-text" class="w-4 h-4 text-emerald-700"></i>
+                        <span>Eksport Ringkasan Teks</span>
+                    </button>
+                    <button id="printSummaryBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-slate-700 hover:text-emerald-800">
+                        <i data-lucide="printer" class="w-4 h-4 text-slate-700"></i>
+                        <span>Cetak Ringkasan Salasilah</span>
+                    </button>
                     <label class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-slate-700 hover:text-emerald-800 cursor-pointer">
                         <i data-lucide="upload" class="w-4 h-4 text-blue-600"></i>
                         <span>Import Fail JSON</span>
@@ -337,6 +345,16 @@
             </div>
 
             <div id="generationBadges" class="space-y-1.5 text-xs"></div>
+
+            <div class="mt-3 pt-2.5 border-t border-slate-100">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Penapis Status Ahli</p>
+                <div id="statusFilterButtons" class="grid grid-cols-2 gap-1.5 text-[11px]">
+                    <button type="button" data-status-filter="all" class="status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-emerald-800 text-white text-left transition-colors">Semua</button>
+                    <button type="button" data-status-filter="alive" class="status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-left transition-colors">Masih Hidup</button>
+                    <button type="button" data-status-filter="deceased" class="status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-left transition-colors">Almarhum/ah</button>
+                    <button type="button" data-status-filter="adopted" class="status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-left transition-colors">Anak Angkat</button>
+                </div>
+            </div>
 
             <div class="mt-3 pt-2.5 border-t border-slate-100 text-[11px] text-slate-500 space-y-1.5">
                 <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Warna Jantina</p>
@@ -924,6 +942,7 @@
         let members = [];
         let selectedMemberId = null;
         let activeGenerationFilter = null;
+        let activeStatusFilter = 'all';
         let layoutPositions = new Map();
         let generationMap = new Map();
         let camera = { x: 0, y: 0, scale: 1 };
@@ -1044,7 +1063,8 @@
             });
             if (hasNewerSchemaRows) {
                 console.warn('Kesan data versi lebih baharu di awan; muat naik disekat untuk elak menimpa data terkini.');
-                showVersionRefreshPopup('Versi baharu dikesan di awan. Sila refresh sebelum menyimpan perubahan.');
+                const modalEl = document.getElementById('versionRefreshModal');
+                if (modalEl) modalEl.classList.remove('hidden');
                 return false;
             }
 
@@ -1584,7 +1604,8 @@
                     lastKnownIndexSignature = signature;
                     if (!hasPromptedRemoteIndexChange) {
                         hasPromptedRemoteIndexChange = true;
-                        showVersionRefreshPopup('Versi baharu index.html dikesan. Sila refresh halaman.');
+                        const modalEl = document.getElementById('versionRefreshModal');
+                        if (modalEl) modalEl.classList.remove('hidden');
                     }
                 }
             } catch (err) {
@@ -1807,6 +1828,67 @@
                 years--;
             }
             return years >= 0 ? years : 0;
+        }
+
+        // Mengesan jika calon ibu/bapa adalah keturunan kepada ahli sasaran bagi mencegah gelung salasilah
+        function isDescendantOfMember(candidateId, ancestorId, visited = new Set()) {
+            const candKey = String(candidateId || '').trim();
+            const ancKey = String(ancestorId || '').trim();
+            if (!candKey || !ancKey) return false;
+            if (candKey === ancKey) return true;
+            if (visited.has(candKey)) return false;
+            visited.add(candKey);
+
+            const candObj = getMember(candKey);
+            if (!candObj) return false;
+            for (const pid of (candObj.parents || [])) {
+                if (isDescendantOfMember(pid, ancKey, visited)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Mengesahkan ketepatan urutan tarikh dan hubungan sebelum rekod disimpan
+        function validateMemberFormData({
+            mode,
+            targetMember,
+            birthDate,
+            status,
+            deathDate,
+            marriageInputs,
+            chosenParentIds
+        }) {
+            if (status === 'deceased' && birthDate && deathDate) {
+                if (deathDate < birthDate) {
+                    return 'Tarikh meninggal dunia tidak boleh lebih awal daripada tarikh lahir.';
+                }
+            }
+
+            for (const spId of Object.keys(marriageInputs || {})) {
+                const rec = marriageInputs[spId] || {};
+                const spObj = getMember(spId);
+                if (rec.marriageDate && rec.divorceDate && rec.divorceDate < rec.marriageDate) {
+                    return `Tarikh penceraian bersama ${spObj ? spObj.name : 'pasangan'} tidak boleh lebih awal daripada tarikh perkahwinan.`;
+                }
+                if (birthDate && rec.marriageDate && rec.marriageDate < birthDate) {
+                    return `Tarikh perkahwinan bersama ${spObj ? spObj.name : 'pasangan'} tidak boleh lebih awal daripada tarikh lahir.`;
+                }
+                if (spObj && spObj.birthDate && rec.marriageDate && rec.marriageDate < spObj.birthDate) {
+                    return `Tarikh perkahwinan tidak boleh lebih awal daripada tarikh lahir ${spObj.name}.`;
+                }
+            }
+
+            if (mode === 'edit' && targetMember && Array.isArray(chosenParentIds)) {
+                for (const pid of chosenParentIds) {
+                    if (isDescendantOfMember(pid, targetMember.id)) {
+                        const pObj = getMember(pid);
+                        return `Hubungan ibu/bapa tidak sah: ${pObj ? pObj.name : 'rekod terpilih'} ialah keturunan kepada ${targetMember.name} dan akan mewujudkan gelung salasilah.`;
+                    }
+                }
+            }
+
+            return '';
         }
 
         function escapeHtml(str) {
@@ -2274,9 +2356,9 @@
                 clearHighlightBtn.classList.remove('flex');
                 return;
             }
-            emptyOverlay.classList.add('hidden');
-
-            const hasFocus = Boolean(selectedMemberId && getMember(selectedMemberId)) || activeGenerationFilter !== null;
+            const hasFocus = Boolean(selectedMemberId && getMember(selectedMemberId))
+                || activeGenerationFilter !== null
+                || activeStatusFilter !== 'all';
             if (hasFocus) {
                 clearHighlightBtn.classList.remove('hidden');
                 clearHighlightBtn.classList.add('flex');
@@ -2561,12 +2643,16 @@
                 const isSelected = selectedMemberId === m.id;
                 const isInLineage = selectedMemberId && highlightedSet.has(m.id) && !isSelected;
                 const matchesGenFilter = activeGenerationFilter === null || gen === activeGenerationFilter;
+                const matchesStatusFilter = activeStatusFilter === 'all'
+                    || (activeStatusFilter === 'alive' && m.status !== 'deceased')
+                    || (activeStatusFilter === 'deceased' && m.status === 'deceased')
+                    || (activeStatusFilter === 'adopted' && Boolean(m.isAdopted));
 
                 let cardClasses = `member-card absolute bg-white rounded-2xl border-2 ${style.cardBorder} shadow-md cursor-pointer flex flex-col justify-between overflow-hidden`;
                 if (isSelected) cardClasses += ' selected-card';
                 else if (isInLineage) cardClasses += ' lineage-card';
 
-                if (activeGenerationFilter !== null && !matchesGenFilter) {
+                if ((activeGenerationFilter !== null && !matchesGenFilter) || !matchesStatusFilter) {
                     cardClasses += ' dimmed-card';
                 } else if (selectedMemberId && !highlightedSet.has(m.id)) {
                     cardClasses += ' dimmed-card';
@@ -2734,6 +2820,93 @@
                 });
                 badgesContainer.appendChild(btn);
             });
+        }
+
+        // Menyelaraskan gaya butang penapis status pada panel Legenda
+        function updateStatusFilterButtonsUI() {
+            document.querySelectorAll('.status-filter-btn').forEach(btn => {
+                const key = btn.dataset.statusFilter || 'all';
+                const active = key === activeStatusFilter;
+                btn.className = active
+                    ? 'status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-emerald-800 text-white text-left transition-colors'
+                    : 'status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-left transition-colors';
+            });
+        }
+
+        // Menjana teks ringkasan salasilah mengikut generasi
+        function buildFamilySummaryText() {
+            const genMap = computeGenerations();
+            const gens = Array.from(new Set(Array.from(genMap.values()))).sort((a, b) => a - b);
+            const lines = [
+                'RINGKASAN SALASILAH KELUARGA — WARISANKITA',
+                `Dijana pada: ${new Date().toLocaleString('ms-MY')}`,
+                `Jumlah Ahli: ${members.length} | Jumlah Generasi: ${gens.length}`,
+                '============================================================'
+            ];
+            gens.forEach(g => {
+                const group = members
+                    .filter(m => (genMap.get(m.id) || 1) === g)
+                    .sort(compareSiblingsOldestToYoungest);
+                lines.push(`\n[GENERASI ${g}] (${group.length} orang)`);
+                group.forEach((m, i) => {
+                    const statusTxt = m.status === 'deceased' ? getDeceasedHonorific(m.gender) : 'Masih Hidup';
+                    const tagTxt = m.isAdopted ? ' [Anak Angkat]' : '';
+                    const nickTxt = m.nickname ? ` ("${m.nickname}")` : '';
+                    const placeTxt = m.birthPlace ? ` | Asal: ${m.birthPlace}` : '';
+                    lines.push(`${i + 1}. ${m.name}${nickTxt}${tagTxt} — ${statusTxt}${placeTxt}`);
+                });
+            });
+            return lines.join('\n');
+        }
+
+        // Memuat turun ringkasan teks salasilah (.txt)
+        function exportFamilySummaryTxt() {
+            if (members.length === 0) {
+                showToast('Tiada data salasilah untuk dieksport.');
+                return;
+            }
+            const blob = new Blob([buildFamilySummaryText()], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ringkasan-salasilah-warisankita-${new Date().toISOString().slice(0, 10)}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Ringkasan teks salasilah berjaya dimuat turun.');
+        }
+
+        // Membuka tetingkap cetak ringkasan salasilah yang kemas
+        function printFamilySummary() {
+            if (members.length === 0) {
+                showToast('Tiada data salasilah untuk dicetak.');
+                return;
+            }
+            const win = window.open('', '_blank', 'width=820,height=640');
+            if (!win) {
+                showToast('Sila benarkan popup pelayar untuk mencetak ringkasan.');
+                return;
+            }
+            const safeBody = escapeHtml(buildFamilySummaryText());
+            win.document.write(`
+                <!DOCTYPE html>
+                <html lang="ms">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Ringkasan Salasilah — WarisanKita</title>
+                    <style>
+                        body { font-family: system-ui, -apple-system, sans-serif; padding: 28px; color: #0f172a; line-height: 1.6; }
+                        pre { white-space: pre-wrap; font-family: inherit; font-size: 13px; background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; }
+                    </style>
+                </head>
+                <body>
+                    <pre>${safeBody}</pre>
+                    <script>window.onload = function() { window.print(); };<\/script>
+                </body>
+                </html>
+            `);
+            win.document.close();
         }
 
         function applyCameraTransform(smooth = false) {
@@ -3440,6 +3613,26 @@
                 marriageInputs[spId] = { marriageDate: mDate || null, divorceDate: dDate || null };
             });
 
+            const fatherVal = mode === 'edit' ? String(document.getElementById('inputEditFather')?.value || '').trim() : '';
+            const motherVal = mode === 'edit' ? String(document.getElementById('inputEditMother')?.value || '').trim() : '';
+            const chosenParentIds = mode === 'edit' && targetMember
+                ? [...new Set([fatherVal, motherVal].filter(pid => pid && pid !== String(targetMember.id) && Boolean(getMember(pid))))].slice(0, 2)
+                : [];
+
+            const validationError = validateMemberFormData({
+                mode,
+                targetMember,
+                birthDate,
+                status,
+                deathDate,
+                marriageInputs,
+                chosenParentIds
+            });
+            if (validationError) {
+                showToast(validationError);
+                return;
+            }
+
             if (mode === 'edit' && targetMember) {
                 targetMember.name = name;
                 targetMember.nickname = document.getElementById('inputNickname').value.trim();
@@ -3466,9 +3659,6 @@
                     }
                 });
 
-                const fatherVal = String(document.getElementById('inputEditFather')?.value || '').trim();
-                const motherVal = String(document.getElementById('inputEditMother')?.value || '').trim();
-                const chosenParentIds = [...new Set([fatherVal, motherVal].filter(pid => pid && pid !== String(targetMember.id) && Boolean(getMember(pid))))].slice(0, 2);
                 targetMember.parents = chosenParentIds;
 
                 const editSpouseSelects = Array.from(document.querySelectorAll('#editSpousesList .edit-spouse-select'));
@@ -4002,7 +4192,8 @@
             });
 
             document.getElementById('testVersionPopupBtn')?.addEventListener('click', () => {
-                showVersionRefreshPopup('Mod pengujian: paparan popup notifikasi versi baharu.');
+                const modalEl = document.getElementById('versionRefreshModal');
+                if (modalEl) modalEl.classList.remove('hidden');
             });
 
             document.getElementById('goToGen1Btn')?.addEventListener('click', () => {
@@ -4038,9 +4229,23 @@
             document.getElementById('clearHighlightBtn').addEventListener('click', () => {
                 selectedMemberId = null;
                 activeGenerationFilter = null;
+                activeStatusFilter = 'all';
+                updateStatusFilterButtonsUI();
                 closeProfileDrawer();
                 renderTree();
             });
+
+            document.querySelectorAll('.status-filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const chosen = btn.dataset.statusFilter || 'all';
+                    activeStatusFilter = (activeStatusFilter === chosen && chosen !== 'all') ? 'all' : chosen;
+                    updateStatusFilterButtonsUI();
+                    renderTree();
+                });
+            });
+
+            document.getElementById('exportSummaryTxtBtn')?.addEventListener('click', exportFamilySummaryTxt);
+            document.getElementById('printSummaryBtn')?.addEventListener('click', printFamilySummary);
 
             document.getElementById('emptyAddFirstBtn').addEventListener('click', () => openMemberModal('add-root'));
             document.getElementById('addRootFounderBtn').addEventListener('click', () => openMemberModal('add-root'));
@@ -4198,9 +4403,7 @@
                 closeVersionModal(true);
                 window.location.reload();
             });
-            versionModal?.addEventListener('click', (e) => {
-                if (e.target === versionModal) closeVersionModal(true);
-            });
+            // Popup sengaja tidak ditutup apabila klik pada latar belakang modal supaya kekal (persistent) sehingga ditekan butang tindakan.
 
             try {
                 if (!localStorage.getItem(VERSION_POPUP_SEEN_KEY) && versionModal) {
