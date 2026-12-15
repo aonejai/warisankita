@@ -1137,6 +1137,67 @@
             return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(norm);
         }
 
+        async function startGoogleOAuthSignIn(preferredEmail = '') {
+            const lockedSuper = normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL);
+            const cleanPreferredEmail = normalizeGmailAddress(preferredEmail);
+
+            if (cloudReady && supabaseClient && supabaseClient.auth && typeof supabaseClient.auth.signInWithOAuth === 'function') {
+                try {
+                    const redirectUrl = (window.location && window.location.href && window.location.protocol !== 'file:')
+                        ? window.location.href.split('#')[0]
+                        : undefined;
+                    const oauthOptions = {};
+                    if (redirectUrl) {
+                        oauthOptions.redirectTo = redirectUrl;
+                    }
+                    if (cleanPreferredEmail) {
+                        oauthOptions.queryParams = { login_hint: cleanPreferredEmail };
+                    }
+
+                    const { data, error } = await supabaseClient.auth.signInWithOAuth({
+                        provider: 'google',
+                        options: oauthOptions
+                    });
+                    if (error) {
+                        throw error;
+                    }
+                    if (data && data.url) {
+                        window.location.assign(data.url);
+                    }
+                    return true;
+                } catch (err) {
+                    console.warn('Google OAuth Supabase gagal:', err);
+                    const msg = err && err.message ? err.message : 'Ralat sambungan Google OAuth';
+                    if (!cleanPreferredEmail) {
+                        showToast(`Gagal memulakan Google OAuth: ${msg}. Sila masukkan alamat Gmail anda.`);
+                        return false;
+                    }
+                }
+            }
+
+            if (!isValidGmailFormat(cleanPreferredEmail)) {
+                showToast('Sila masukkan alamat Gmail yang sah (contoh: nama@gmail.com).');
+                return false;
+            }
+
+            const ownerName = resolveOwnerDisplayName(cleanPreferredEmail, '');
+            applyAuthenticatedGoogleUser({
+                email: cleanPreferredEmail,
+                user_metadata: { full_name: ownerName, name: ownerName }
+            });
+            if (cloudReady && supabaseClient) {
+                await loadFromCloud(false);
+                if (cleanPreferredEmail === lockedSuper && isSuperadminUser()) {
+                    await pushRoleConfigToCloud();
+                }
+            }
+            closeGmailAccessModal();
+            renderTree();
+            if (members.length > 0) fitTreeToScreen(true);
+            showToast(`Log masuk berjaya sebagai ${ownerName} (${cleanPreferredEmail}).`);
+            return true;
+        }
+
         function formatNameFromEmailAddress(email) {
             const norm = normalizeGmailAddress(email);
             if (!norm) return '';
