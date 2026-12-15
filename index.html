@@ -156,18 +156,27 @@
 
     <!-- ================= BAR NAVIGASI ATAS ================= -->
     <header class="h-16 bg-white/95 backdrop-blur-md border-b border-emerald-950/10 px-3 sm:px-6 flex items-center justify-between gap-3 z-30 shrink-0 shadow-sm">
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 min-w-0">
             <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-700 to-emerald-900 flex items-center justify-center text-amber-300 shadow-md shrink-0">
                 <i data-lucide="network" class="w-5 h-5"></i>
             </div>
-            <div>
-                <div class="flex items-center gap-2">
-                    <h1 class="font-serif font-bold text-lg sm:text-xl text-emerald-950 tracking-tight">WarisanKita</h1>
-                    <span class="hidden sm:inline-block text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">Salasilah Keluarga</span>
-                    <span id="cloudStatusBadge" title="Status Sambungan Awan Supabase" class="hidden md:inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+            <div class="min-w-0">
+                <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                    <h1 class="font-serif font-bold text-base sm:text-xl text-emerald-950 tracking-tight truncate">WarisanKita</h1>
+                    <span class="hidden md:inline-block text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">Salasilah Keluarga</span>
+                    <span id="cloudStatusBadge" title="Status Sambungan Awan Supabase" class="hidden lg:inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
                         <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
                         <span id="cloudStatusText">Awan Aktif</span>
                     </span>
+                    <button id="gmailAccessBtn" type="button" title="Log Masuk Gmail & Pengurusan Peranan Akses" class="inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300/90 transition-colors shrink-0 cursor-pointer">
+                        <i data-lucide="shield-check" class="w-3 h-3 text-emerald-700 shrink-0"></i>
+                        <span id="currentRoleBadgeText">View Only</span>
+                        <span id="currentGmailBadgeText" class="hidden xl:inline text-[10px] font-normal text-slate-600 truncate max-w-[140px]">• Belum log masuk</span>
+                    </button>
+                    <button id="openGmailPopupBtn" type="button" title="Buka Popup Log Masuk Gmail" class="inline-flex items-center gap-1 text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-emerald-900 text-white border border-emerald-900/20 shadow-xs transition-colors shrink-0 cursor-pointer">
+                        <i data-lucide="mail" class="w-3 h-3 text-amber-300 shrink-0"></i>
+                        <span>Login Gmail</span>
+                    </button>
                 </div>
                 <p class="text-xs text-slate-500 hidden md:block">Pangkalan Salasilah & Arkib Kenangan Keluarga</p>
             </div>
@@ -182,14 +191,14 @@
                     placeholder="Cari nama, panggilan atau tempat asal..."
                     class="w-full pl-10 pr-9 py-2 rounded-xl bg-slate-100/90 hover:bg-slate-100 focus:bg-white border border-transparent focus:border-emerald-600 text-xs sm:text-sm outline-none transition-all"
                 >
-                <button id="clearSearchBtn" type="button" class="hidden absolute right-2.5 p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+                <button id="clearSearchBtn" type="button" class="hidden absolute right-2.5 p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer">
                     <i data-lucide="x" class="w-3.5 h-3.5"></i>
                 </button>
             </div>
             <div id="searchResults" class="hidden absolute left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-slate-200 max-h-72 overflow-y-auto divide-y divide-slate-100 z-50"></div>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <div class="hidden xl:flex items-center gap-2 mr-1 bg-sage-50 px-3 py-1.5 rounded-xl border border-emerald-900/10 text-xs">
                 <div class="flex items-center gap-1.5 text-emerald-900 font-semibold">
                     <i data-lucide="users" class="w-3.5 h-3.5 text-emerald-600"></i>
@@ -212,13 +221,13 @@
                 </div>
             </div>
 
-            <button id="toggleLegendBtn" type="button" title="Panduan & Penapis Generasi" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200/80 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+            <button id="toggleLegendBtn" type="button" title="Panduan & Penapis Generasi" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200/80 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer">
                 <i data-lucide="compass" class="w-4 h-4 text-emerald-700"></i>
                 <span class="hidden sm:inline">Legenda</span>
             </button>
 
             <div class="relative">
-                <button id="dataMenuBtn" type="button" class="px-3 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition-colors">
+                <button id="dataMenuBtn" type="button" class="px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer">
                     <i data-lucide="folder-cog" class="w-4 h-4 text-amber-300"></i>
                     <span class="hidden sm:inline">Urus Data</span>
                     <span id="autoSyncTimerBadge" title="Undur masa UPDATE & refresh automatik ke pangkalan data" class="px-1.5 py-0.5 rounded-md bg-emerald-950/70 text-amber-200 border border-amber-300/30 font-mono text-[10.5px] tabular-nums">50s</span>
@@ -237,32 +246,32 @@
                         <span>Terakhir berjaya:</span>
                         <span id="lastSyncTimestampLabel" class="font-mono font-semibold text-emerald-900">Belum disegerak</span>
                     </div>
-                    <button id="addRootFounderBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-slate-700 hover:text-emerald-800">
+                    <button id="addRootFounderBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-slate-700 hover:text-emerald-800 cursor-pointer">
                         <i data-lucide="user-plus" class="w-4 h-4 text-emerald-600"></i>
                         <span>Tambah Ahli Baru</span>
                     </button>
-                    <button id="syncCloudBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-emerald-800 font-medium">
+                    <button id="syncCloudBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-emerald-800 font-medium cursor-pointer">
                         <i data-lucide="cloud-sync" class="w-4 h-4 text-emerald-600"></i>
                         <span>Segerak Data Awan</span>
                     </button>
-                    <button id="testVersionPopupBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-amber-50 flex items-center gap-2.5 text-slate-700 hover:text-amber-900">
+                    <button id="testVersionPopupBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-amber-50 flex items-center gap-2.5 text-slate-700 hover:text-amber-900 cursor-pointer">
                         <i data-lucide="bell-ring" class="w-4 h-4 text-amber-600"></i>
                         <span>Uji Popup Refresh</span>
                     </button>
                     <div class="my-1 border-t border-slate-100"></div>
-                    <button id="exportJsonBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-slate-700 hover:text-emerald-800">
+                    <button id="exportJsonBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-slate-700 hover:text-emerald-800 cursor-pointer">
                         <i data-lucide="download" class="w-4 h-4 text-amber-600"></i>
                         <span>Eksport Fail JSON</span>
                     </button>
-                    <button id="exportSummaryTxtBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-slate-700 hover:text-emerald-800">
+                    <button id="exportSummaryTxtBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-slate-700 hover:text-emerald-800 cursor-pointer">
                         <i data-lucide="file-text" class="w-4 h-4 text-emerald-700"></i>
                         <span>Eksport Ringkasan Teks</span>
                     </button>
-                    <button id="copySummaryClipboardBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-slate-700 hover:text-emerald-800">
+                    <button id="copySummaryClipboardBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-slate-700 hover:text-emerald-800 cursor-pointer">
                         <i data-lucide="copy" class="w-4 h-4 text-amber-600"></i>
                         <span>Salin Ringkasan Ke Clipboard</span>
                     </button>
-                    <button id="printSummaryBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-slate-700 hover:text-emerald-800">
+                    <button id="printSummaryBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-slate-700 hover:text-emerald-800 cursor-pointer">
                         <i data-lucide="printer" class="w-4 h-4 text-slate-700"></i>
                         <span>Cetak Ringkasan Salasilah</span>
                     </button>
@@ -271,12 +280,12 @@
                         <span>Import Fail JSON</span>
                         <input id="importJsonInput" type="file" accept=".json" class="hidden">
                     </label>
-                    <button id="loadDemoMenuBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-amber-50 flex items-center gap-2.5 text-amber-800 font-medium">
+                    <button id="loadDemoMenuBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-amber-50 flex items-center gap-2.5 text-amber-800 font-medium cursor-pointer">
                         <i data-lucide="folder-heart" class="w-4 h-4 text-amber-600"></i>
                         <span>Muatkan Contoh Data</span>
                     </button>
                     <div class="my-1 border-t border-slate-100"></div>
-                    <button id="clearAllDataBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-rose-50 flex items-center gap-2.5 text-rose-600 font-medium">
+                    <button id="clearAllDataBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-rose-50 flex items-center gap-2.5 text-rose-600 font-medium cursor-pointer">
                         <i data-lucide="trash-2" class="w-4 h-4"></i>
                         <span>Kosongkan Semua Data</span>
                     </button>
@@ -287,6 +296,7 @@
 
     <!-- ================= RUANG UTAMA KANVAS ================= -->
     <main class="relative flex-1 overflow-hidden select-none">
+        <!-- Keadaan Kosong -->
         <div id="emptyStateOverlay" class="hidden absolute inset-0 z-20 flex items-center justify-center p-4 pointer-events-none">
             <div class="bg-white/95 backdrop-blur-md border border-emerald-900/10 rounded-3xl shadow-2xl max-w-md w-full p-7 text-center pointer-events-auto">
                 <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-700 to-emerald-900 text-amber-300 flex items-center justify-center mx-auto mb-4 shadow-lg">
@@ -298,7 +308,7 @@
                 </p>
 
                 <div class="mt-6 space-y-2.5">
-                    <button id="emptyAddFirstBtn" type="button" class="w-full py-3 px-4 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition-all">
+                    <button id="emptyAddFirstBtn" type="button" class="w-full py-3 px-4 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer">
                         <i data-lucide="user-plus" class="w-4 h-4 text-amber-300"></i>
                         <span>+ Tambah Ahli Pertama</span>
                     </button>
@@ -309,7 +319,7 @@
                             <span>Import Fail JSON</span>
                             <input id="emptyImportInput" type="file" accept=".json" class="hidden">
                         </label>
-                        <button id="emptyLoadDemoBtn" type="button" class="py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors">
+                        <button id="emptyLoadDemoBtn" type="button" class="py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
                             <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-600"></i>
                             <span>Muatkan Contoh Data</span>
                         </button>
@@ -318,6 +328,7 @@
             </div>
         </div>
 
+        <!-- Kanvas Interaktif Pan & Zum -->
         <div id="canvasViewport" class="w-full h-full bg-heritage-grid cursor-grab active:cursor-grabbing relative overflow-hidden touch-none">
             <div id="treeWorld" class="absolute top-0 left-0 origin-top-left will-change-transform">
                 <svg id="connectionsSvg" class="overflow-visible pointer-events-none absolute top-0 left-0"></svg>
@@ -325,13 +336,14 @@
             </div>
         </div>
 
+        <!-- Panel Legenda & Penapis -->
         <div id="legendPanel" class="hidden absolute top-4 left-4 z-20 w-64 max-h-[calc(100vh-7rem)] overflow-y-auto bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-emerald-950/10 p-4">
             <div class="flex items-center justify-between mb-2.5">
                 <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-950 flex items-center gap-1.5">
                     <i data-lucide="layers" class="w-3.5 h-3.5 text-amber-600"></i>
                     <span>Penapis Generasi</span>
                 </h3>
-                <button id="closeLegendBtn" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+                <button id="closeLegendBtn" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
                     <i data-lucide="x" class="w-3.5 h-3.5"></i>
                 </button>
             </div>
@@ -366,10 +378,10 @@
             <div class="mt-3 pt-2.5 border-t border-slate-100">
                 <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Penapis Status Ahli</p>
                 <div id="statusFilterButtons" class="grid grid-cols-2 gap-1.5 text-[11px]">
-                    <button type="button" data-status-filter="all" class="status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-emerald-800 text-white text-left transition-colors">Semua</button>
-                    <button type="button" data-status-filter="alive" class="status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-left transition-colors">Masih Hidup</button>
-                    <button type="button" data-status-filter="deceased" class="status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-left transition-colors">Almarhum/ah</button>
-                    <button type="button" data-status-filter="adopted" class="status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-left transition-colors">Anak Angkat</button>
+                    <button type="button" data-status-filter="all" class="status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-emerald-800 text-white text-left transition-colors cursor-pointer">Semua</button>
+                    <button type="button" data-status-filter="alive" class="status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-left transition-colors cursor-pointer">Masih Hidup</button>
+                    <button type="button" data-status-filter="deceased" class="status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-left transition-colors cursor-pointer">Almarhum/ah</button>
+                    <button type="button" data-status-filter="adopted" class="status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-left transition-colors cursor-pointer">Anak Angkat</button>
                 </div>
             </div>
 
@@ -405,11 +417,11 @@
             <div class="mt-3 pt-2.5 border-t border-slate-100 space-y-1.5">
                 <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Arkib Visual Kanvas</p>
                 <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-                    <button id="exportPngBtn" type="button" class="px-2 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold flex items-center justify-center gap-1 transition-colors">
+                    <button id="exportPngBtn" type="button" class="px-2 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer">
                         <i data-lucide="image" class="w-3.5 h-3.5 text-emerald-700"></i>
                         <span>Eksport PNG</span>
                     </button>
-                    <button id="exportSvgBtn" type="button" class="px-2 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold flex items-center justify-center gap-1 transition-colors">
+                    <button id="exportSvgBtn" type="button" class="px-2 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer">
                         <i data-lucide="file-code-2" class="w-3.5 h-3.5 text-amber-700"></i>
                         <span>Eksport SVG</span>
                     </button>
@@ -450,36 +462,38 @@
             </div>
         </div>
 
+        <!-- Kawalan Zum & Fokus Bawah -->
         <div class="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 bg-white/95 backdrop-blur-md px-2.5 py-1.5 rounded-2xl shadow-lg border border-emerald-950/10">
-            <button id="zoomOutBtn" type="button" title="Zum Keluar" class="p-2 rounded-xl hover:bg-slate-100 text-slate-700 transition-colors">
+            <button id="zoomOutBtn" type="button" title="Zum Keluar" class="p-2 rounded-xl hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer">
                 <i data-lucide="zoom-out" class="w-4 h-4"></i>
             </button>
             <span id="zoomPercentLabel" class="text-xs font-bold text-slate-600 w-12 text-center">100%</span>
-            <button id="zoomInBtn" type="button" title="Zum Masuk" class="p-2 rounded-xl hover:bg-slate-100 text-slate-700 transition-colors">
+            <button id="zoomInBtn" type="button" title="Zum Masuk" class="p-2 rounded-xl hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer">
                 <i data-lucide="zoom-in" class="w-4 h-4"></i>
             </button>
             <div class="h-4 w-px bg-slate-200 mx-0.5"></div>
-            <button id="fitScreenBtn" type="button" title="Muatkan Seluruh Pokok Ke Skrin" class="px-2.5 py-1.5 rounded-xl hover:bg-emerald-50 text-emerald-900 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+            <button id="fitScreenBtn" type="button" title="Muatkan Seluruh Pokok Ke Skrin" class="px-2.5 py-1.5 rounded-xl hover:bg-emerald-50 text-emerald-900 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer">
                 <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-emerald-700"></i>
                 <span class="hidden sm:inline">Muatkan Skrin</span>
             </button>
-            <button id="goToGen1Btn" type="button" title="Fokus Ke Generasi 1" class="px-2.5 py-1.5 rounded-xl hover:bg-emerald-50 text-emerald-900 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+            <button id="goToGen1Btn" type="button" title="Fokus Ke Generasi 1" class="px-2.5 py-1.5 rounded-xl hover:bg-emerald-50 text-emerald-900 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer">
                 <i data-lucide="crown" class="w-3.5 h-3.5 text-emerald-700"></i>
                 <span class="hidden md:inline">Gen 1</span>
             </button>
-            <button id="expandAllBtn" type="button" title="Buka Semua Cabang Keluarga" class="px-2.5 py-1.5 rounded-xl hover:bg-amber-50 text-amber-900 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+            <button id="expandAllBtn" type="button" title="Buka Semua Cabang Keluarga" class="px-2.5 py-1.5 rounded-xl hover:bg-amber-50 text-amber-900 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer">
                 <i data-lucide="unfold-vertical" class="w-3.5 h-3.5 text-amber-600"></i>
                 <span class="hidden md:inline">Buka Cabang</span>
             </button>
-            <button id="clearHighlightBtn" type="button" class="hidden px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold items-center gap-1 transition-colors">
+            <button id="clearHighlightBtn" type="button" class="hidden px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold items-center gap-1 transition-colors cursor-pointer">
                 <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
                 <span>Reset Fokus</span>
             </button>
         </div>
 
+        <!-- Laci Profil Sisi Kanan -->
         <aside id="profileDrawer" class="fixed sm:absolute top-16 sm:top-0 right-0 bottom-0 w-full sm:w-96 bg-white shadow-2xl border-l border-slate-200 z-30 transform translate-x-full transition-transform duration-300 ease-out flex flex-col">
             <div class="bg-gradient-to-br from-emerald-800 via-emerald-900 to-emerald-950 p-6 text-white relative shrink-0">
-                <button id="closeDrawerBtn" type="button" class="absolute top-4 right-4 p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors">
+                <button id="closeDrawerBtn" type="button" class="absolute top-4 right-4 p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer">
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
 
@@ -509,7 +523,7 @@
                 <div>
                     <div class="flex items-center justify-between mb-2.5">
                         <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Kembangkan Cabang Keluarga</h3>
-                        <button id="btnFocusBranchOnly" type="button" class="text-[11px] font-bold text-amber-800 hover:text-amber-950 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2.5 py-0.5 rounded-lg transition-colors">
+                        <button id="btnFocusBranchOnly" type="button" class="text-[11px] font-bold text-amber-800 hover:text-amber-950 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2.5 py-0.5 rounded-lg transition-colors cursor-pointer">
                             Sorot Cabang Ini
                         </button>
                     </div>
@@ -517,15 +531,15 @@
                         Keturunan: 0 anak langsung • 0 keseluruhan
                     </p>
                     <div class="grid grid-cols-3 gap-2">
-                        <button id="btnAddChild" type="button" class="flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold transition-colors">
+                        <button id="btnAddChild" type="button" class="flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold transition-colors cursor-pointer">
                             <i data-lucide="baby" class="w-4 h-4 text-emerald-600"></i>
                             <span>+ Anak</span>
                         </button>
-                        <button id="btnAddSpouse" type="button" class="flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-bold transition-colors">
+                        <button id="btnAddSpouse" type="button" class="flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-bold transition-colors cursor-pointer">
                             <i data-lucide="heart-handshake" class="w-4 h-4 text-amber-600"></i>
                             <span>+ Pasangan</span>
                         </button>
-                        <button id="btnAddParent" type="button" class="flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[11px] font-bold transition-colors">
+                        <button id="btnAddParent" type="button" class="flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[11px] font-bold transition-colors cursor-pointer">
                             <i data-lucide="git-branch-plus" class="w-4 h-4 text-indigo-600"></i>
                             <span>+ Ibu/Bapa</span>
                         </button>
@@ -538,37 +552,37 @@
                             <i data-lucide="calendar" class="w-4 h-4"></i>
                         </div>
                         <div>
-                            <p class="text-[11px] text-slate-400 font-semibold uppercase">Tarikh Lahir & Usia</p>
-                            <p id="drawerBirthInfo" class="text-sm font-semibold text-slate-800">-</p>
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tarikh Lahir & Usia</p>
+                            <p id="drawerBirthInfo" class="text-sm font-semibold text-slate-800">—</p>
                         </div>
                     </div>
 
                     <div id="drawerDeathRow" class="hidden flex items-start gap-3">
                         <div class="p-2 rounded-lg bg-white text-slate-600 shadow-sm">
-                            <i data-lucide="flower-2" class="w-4 h-4"></i>
+                            <i data-lucide="heart-crack" class="w-4 h-4"></i>
                         </div>
                         <div>
-                            <p id="drawerDeathLabel" class="text-[11px] text-slate-400 font-semibold uppercase">Status & Tarikh Meninggal Dunia</p>
-                            <p id="drawerDeathInfo" class="text-sm font-semibold text-slate-800">-</p>
+                            <p id="drawerDeathLabel" class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tarikh Meninggal Dunia</p>
+                            <p id="drawerDeathInfo" class="text-sm font-semibold text-slate-800">—</p>
                         </div>
                     </div>
 
                     <div class="flex items-start gap-3">
-                        <div class="p-2 rounded-lg bg-white text-amber-600 shadow-sm">
+                        <div class="p-2 rounded-lg bg-white text-amber-700 shadow-sm">
                             <i data-lucide="heart" class="w-4 h-4"></i>
                         </div>
                         <div>
-                            <p class="text-[11px] text-slate-400 font-semibold uppercase">Status Perkahwinan</p>
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Status Perkahwinan</p>
                             <p id="drawerMaritalInfo" class="text-sm font-semibold text-slate-800">Bujang</p>
                         </div>
                     </div>
 
                     <div class="flex items-start gap-3">
-                        <div class="p-2 rounded-lg bg-white text-emerald-700 shadow-sm">
-                            <i data-lucide="users" class="w-4 h-4"></i>
+                        <div class="p-2 rounded-lg bg-white text-sky-700 shadow-sm">
+                            <i data-lucide="sparkles" class="w-4 h-4"></i>
                         </div>
                         <div>
-                            <p class="text-[11px] text-slate-400 font-semibold uppercase">Status Hubungan Anak</p>
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Taraf Keturunan</p>
                             <p id="drawerLineageType" class="text-sm font-semibold text-slate-800">Anak Kandung</p>
                         </div>
                     </div>
@@ -578,8 +592,8 @@
                             <i data-lucide="map-pin" class="w-4 h-4"></i>
                         </div>
                         <div>
-                            <p class="text-[11px] text-slate-400 font-semibold uppercase">Tempat Lahir / Asal</p>
-                            <p id="drawerBirthPlace" class="text-sm font-semibold text-slate-800">-</p>
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tempat Asal / Kelahiran</p>
+                            <p id="drawerBirthPlace" class="text-sm font-semibold text-slate-800">—</p>
                         </div>
                     </div>
 
@@ -588,18 +602,18 @@
                             <i data-lucide="briefcase" class="w-4 h-4"></i>
                         </div>
                         <div>
-                            <p class="text-[11px] text-slate-400 font-semibold uppercase">Pekerjaan / Peranan</p>
-                            <p id="drawerOccupation" class="text-sm font-semibold text-slate-800">-</p>
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pekerjaan / Peranan</p>
+                            <p id="drawerOccupation" class="text-sm font-semibold text-slate-800">—</p>
                         </div>
                     </div>
 
                     <div class="flex items-start gap-3">
-                        <div class="p-2 rounded-lg bg-white text-slate-500 shadow-sm">
+                        <div class="p-2 rounded-lg bg-white text-slate-600 shadow-sm">
                             <i data-lucide="clock-3" class="w-4 h-4"></i>
                         </div>
                         <div>
-                            <p class="text-[11px] text-slate-400 font-semibold uppercase">Kemaskini Terakhir</p>
-                            <p id="drawerUpdatedAt" class="text-xs font-semibold text-slate-600">-</p>
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Kemaskini Terakhir</p>
+                            <p id="drawerUpdatedAt" class="text-xs font-semibold text-slate-700">Belum direkodkan</p>
                         </div>
                     </div>
 
@@ -607,135 +621,128 @@
                         <div class="p-2 rounded-lg bg-white text-emerald-700 shadow-sm">
                             <i data-lucide="clipboard-check" class="w-4 h-4"></i>
                         </div>
-                        <div class="min-w-0 flex-1">
-                            <p class="text-[11px] text-slate-400 font-semibold uppercase">Kelengkapan Rekod</p>
-                            <p id="drawerCompletenessInfo" class="text-xs font-semibold text-slate-700">-</p>
+                        <div>
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Kelengkapan Rekod</p>
+                            <p id="drawerCompletenessInfo" class="text-xs font-semibold text-slate-700">—</p>
                         </div>
                     </div>
                 </div>
 
                 <div id="drawerMarriageWrapper" class="hidden">
                     <div class="flex items-center justify-between mb-2">
-                        <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Rekod Perkahwinan & Penceraian</h3>
-                        <button id="drawerEditMarriageBtn" type="button" class="text-[11px] font-bold text-emerald-700 hover:text-emerald-900 flex items-center gap-1">
-                            <i data-lucide="pencil" class="w-3 h-3"></i>
-                            <span>Kemaskini</span>
-                        </button>
+                        <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Rekod Perkahwinan</h3>
+                        <button id="drawerEditMarriageBtn" type="button" class="text-[11px] font-semibold text-amber-700 hover:text-amber-800 cursor-pointer">Sunting Tarikh</button>
                     </div>
-                    <div id="drawerMarriageList" class="space-y-2.5"></div>
+                    <div id="drawerMarriageList" class="space-y-2"></div>
                 </div>
 
-                <div id="drawerKinshipWrapper" class="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-3.5 space-y-2">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                            <i data-lucide="git-compare" class="w-3.5 h-3.5 text-emerald-700"></i>
-                            <span>Semak Jarak Hubungan</span>
-                        </h3>
-                        <button id="btnHighlightKinshipPath" type="button" class="text-[10.5px] font-bold text-emerald-800 hover:text-emerald-950 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-lg transition-colors">
-                            Sorot Laluan
-                        </button>
-                    </div>
-                    <select id="drawerKinshipTargetSelect" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-emerald-600">
+                <div>
+                    <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Kisah & Catatan Kenangan</h3>
+                    <p id="drawerBio" class="text-sm text-slate-600 leading-relaxed bg-slate-50 rounded-2xl p-4 border border-slate-100">
+                        Tiada catatan kisah buat masa ini.
+                    </p>
+                </div>
+
+                <div class="bg-amber-50/60 border border-amber-200/80 rounded-2xl p-3.5 space-y-2">
+                    <h3 class="text-[11px] font-bold uppercase tracking-wider text-amber-900">Semak Jarak Hubungan</h3>
+                    <select id="drawerKinshipTargetSelect" class="w-full px-3 py-2 rounded-xl border border-amber-200 bg-white text-xs text-slate-800 outline-none focus:border-amber-500">
                         <option value="">-- Pilih ahli lain untuk semak pertalian --</option>
                     </select>
-                    <p id="drawerKinshipResult" class="text-xs text-slate-600 leading-relaxed pt-0.5">Pilih mana-mana ahli keluarga untuk melihat pertalian salasilah mereka.</p>
+                    <p id="drawerKinshipResult" class="text-xs text-slate-700 leading-relaxed bg-white/90 rounded-xl p-2.5 border border-amber-100">
+                        Pilih mana-mana ahli keluarga untuk melihat pertalian salasilah mereka.
+                    </p>
+                    <button id="btnHighlightKinshipPath" type="button" class="w-full py-1.5 px-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-[11px] transition-colors cursor-pointer">
+                        Sorot Laluan Pertalian
+                    </button>
                 </div>
 
                 <div class="grid grid-cols-2 gap-2">
-                    <button id="btnExportMemberCard" type="button" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-800 hover:text-emerald-900 border border-slate-200 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors">
-                        <i data-lucide="file-user" class="w-3.5 h-3.5 text-emerald-700"></i>
+                    <button id="btnExportMemberCard" type="button" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                        <i data-lucide="id-card" class="w-3.5 h-3.5 text-emerald-700"></i>
                         <span>Eksport Profil</span>
                     </button>
-                    <button id="btnExportBranchSummary" type="button" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-amber-50 text-slate-800 hover:text-amber-900 border border-slate-200 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors">
-                        <i data-lucide="network" class="w-3.5 h-3.5 text-amber-700"></i>
+                    <button id="btnExportBranchSummary" type="button" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                        <i data-lucide="git-fork" class="w-3.5 h-3.5 text-amber-700"></i>
                         <span>Eksport Cabang</span>
                     </button>
                 </div>
 
                 <div>
-                    <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Kisah & Kenangan Keluarga</h3>
-                    <div class="bg-amber-50/50 border border-amber-200/60 rounded-2xl p-4">
-                        <p id="drawerBio" class="text-xs sm:text-sm text-slate-700 leading-relaxed">-</p>
-                    </div>
-                </div>
-
-                <div>
-                    <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">Hubungan Terdekat</h3>
+                    <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">Hubungan Keluarga Terdekat</h3>
                     <div id="drawerRelations" class="space-y-2"></div>
                 </div>
             </div>
 
-            <div class="p-4 border-t border-slate-200 bg-slate-50 flex items-center gap-2.5 shrink-0">
-                <button id="btnEditMember" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-colors">
-                    <i data-lucide="pencil" class="w-3.5 h-3.5 text-amber-300"></i>
+            <div class="p-4 border-t border-slate-200 bg-slate-50/90 flex items-center gap-2.5 shrink-0">
+                <button id="btnEditMember" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer">
+                    <i data-lucide="square-pen" class="w-3.5 h-3.5 text-amber-300"></i>
                     <span>Sunting Maklumat</span>
                 </button>
-                <button id="btnDeleteMember" type="button" title="Padam Rekod" class="py-2.5 px-3.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold flex items-center justify-center gap-1 transition-colors">
+                <button id="btnDeleteMember" type="button" title="Padam Rekod" class="py-2.5 px-3.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer">
                     <i data-lucide="trash-2" class="w-4 h-4"></i>
                 </button>
             </div>
         </aside>
     </main>
 
-    <!-- ================= MODAL BORANG TAMBAH / SUNTING AHLI ================= -->
-    <div id="memberModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-lg w-full max-h-[92vh] flex flex-col overflow-hidden">
-            <div class="px-6 py-4 bg-gradient-to-r from-emerald-900 to-emerald-800 text-white flex items-center justify-between shrink-0">
+    <!-- ================= MODAL TAMBAH / SUNTING AHLI ================= -->
+    <div id="memberModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="bg-gradient-to-r from-emerald-800 to-emerald-950 px-6 py-4 text-white flex items-center justify-between shrink-0">
                 <div>
                     <h3 id="modalTitle" class="font-serif font-bold text-lg">Tambah Ahli Keluarga</h3>
-                    <p id="modalSubtitle" class="text-xs text-emerald-200">Lengkapkan butiran salasilah di bawah</p>
+                    <p id="modalSubtitle" class="text-xs text-emerald-200/90">Isikan butiran ahli keluarga</p>
                 </div>
-                <button id="closeModalBtn" type="button" class="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white">
+                <button id="closeModalBtn" type="button" class="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer">
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
 
             <form id="memberForm" class="p-6 overflow-y-auto space-y-4 text-sm">
-                <input type="hidden" id="formMode" value="edit">
+                <input type="hidden" id="formMode" value="add-root">
                 <input type="hidden" id="formTargetId" value="">
                 <input type="hidden" id="inputPhotoData" value="">
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div class="sm:col-span-2 flex items-center gap-4 bg-sage-50/70 p-3 rounded-2xl border border-slate-200/80">
-                        <div id="photoPreviewBox" class="w-14 h-14 rounded-2xl bg-sky-100 text-sky-800 border border-sky-300 flex items-center justify-center font-bold text-base overflow-hidden shrink-0">
-                            WK
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <p class="text-xs font-bold text-slate-700 uppercase">Gambar Profil (Pilihan)</p>
-                            <p class="text-[11px] text-slate-500">Muat naik foto potret untuk paparan kad & profil</p>
-                            <div class="mt-1.5 flex items-center gap-2">
-                                <label class="px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-50 text-emerald-800 border border-slate-300 text-xs font-semibold cursor-pointer transition-colors">
-                                    Pilih Gambar
-                                    <input id="inputPhotoFile" type="file" accept="image/*" class="hidden">
-                                </label>
-                                <button type="button" id="removePhotoBtn" class="hidden px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-semibold">
-                                    Buang
-                                </button>
-                            </div>
+                <div class="flex items-center gap-4 bg-sage-50/80 p-3.5 rounded-2xl border border-emerald-900/10">
+                    <div id="photoPreviewBox" class="w-14 h-14 rounded-2xl bg-sky-100 text-sky-800 border border-sky-300 flex items-center justify-center font-bold text-base overflow-hidden shrink-0">
+                        WK
+                    </div>
+                    <div class="flex-1 min-w-0 space-y-1.5">
+                        <p class="text-xs font-bold text-slate-700">Gambar Profil (Pilihan)</p>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <label class="px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-900 border border-slate-300 text-xs font-semibold cursor-pointer transition-colors">
+                                <span>Pilih Gambar</span>
+                                <input id="inputPhotoFile" type="file" accept="image/*" class="hidden">
+                            </label>
+                            <button id="removePhotoBtn" type="button" class="hidden px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors cursor-pointer">
+                                Buang Gambar
+                            </button>
                         </div>
                     </div>
+                </div>
 
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div class="sm:col-span-2">
-                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nama Penuh *</label>
-                        <input id="inputName" type="text" required placeholder="Contoh: Mohd Farid bin Hj. Ahmad" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none">
+                        <label for="inputName" class="block text-xs font-bold text-slate-700 mb-1">Nama Penuh *</label>
+                        <input id="inputName" type="text" required placeholder="Contoh: Ahmad bin Ibrahim" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm">
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Gelaran / Panggilan Mesra</label>
-                        <input id="inputNickname" type="text" placeholder="Contoh: Pak Long Farid" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none">
+                        <label for="inputNickname" class="block text-xs font-bold text-slate-700 mb-1">Nama Panggilan / Gelaran</label>
+                        <input id="inputNickname" type="text" placeholder="Contoh: Tok Ayah / Along" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm">
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Jantina</label>
-                        <select id="inputGender" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none bg-white">
+                        <label for="inputGender" class="block text-xs font-bold text-slate-700 mb-1">Jantina</label>
+                        <select id="inputGender" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm bg-white">
                             <option value="L">Lelaki</option>
                             <option value="P">Perempuan</option>
                         </select>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Status Perkahwinan</label>
-                        <select id="inputMaritalStatus" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none bg-white disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed transition-colors">
+                        <label for="inputMaritalStatus" class="block text-xs font-bold text-slate-700 mb-1">Status Perkahwinan</label>
+                        <select id="inputMaritalStatus" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm bg-white">
                             <option value="Bujang">Bujang</option>
                             <option value="Berkahwin">Berkahwin</option>
                             <option value="Janda">Janda</option>
@@ -744,142 +751,113 @@
                             <option value="Ibu Tunggal">Ibu Tunggal</option>
                             <option value="Bapa Tunggal">Bapa Tunggal</option>
                         </select>
-                        <p id="maritalDisabledHint" class="hidden text-[11px] text-slate-500 mt-1 italic">Dikunci bagi status Almarhum / Almarhumah.</p>
+                        <p id="maritalDisabledHint" class="hidden text-[11px] text-slate-500 mt-1">Status perkahwinan tidak aktif untuk rekod meninggal dunia.</p>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Tarikh Lahir</label>
-                        <input id="inputBirthDate" type="date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none bg-white">
-                    </div>
-
-                    <div class="sm:col-span-2">
-                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Status Kehidupan</label>
-                        <select id="inputStatus" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none bg-white">
+                        <label for="inputStatus" class="block text-xs font-bold text-slate-700 mb-1">Status Kehidupan</label>
+                        <select id="inputStatus" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm bg-white">
                             <option value="alive">Masih Hidup</option>
                             <option id="deceasedOptionLabel" value="deceased">Almarhum (Meninggal Dunia)</option>
                         </select>
+                        <p id="deceasedHonorificPreview" class="text-[11px] text-slate-500 mt-1">Status: Almarhum</p>
                     </div>
 
-                    <div id="deathDateWrapper" class="hidden sm:col-span-2 bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2">
-                        <div class="flex items-center justify-between">
-                            <label class="block text-xs font-bold text-slate-700 uppercase">Tarikh Meninggal Dunia</label>
-                            <span id="deceasedHonorificPreview" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Status: Almarhum</span>
-                        </div>
-                        <input id="inputDeathDate" type="date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none bg-white">
-                        <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200/80 rounded-xl px-3 py-2">
-                            Pasangan yang masih hidup akan bertukar status perkahwinan secara automatik kepada <strong>Balu</strong> (Perempuan) atau <strong>Duda</strong> (Lelaki).
-                        </p>
+                    <div>
+                        <label for="inputBirthDate" class="block text-xs font-bold text-slate-700 mb-1">Tarikh Lahir</label>
+                        <input id="inputBirthDate" type="date" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm">
                     </div>
 
-                    <div id="marriageFormWrapper" class="hidden sm:col-span-2 bg-amber-50/60 p-4 rounded-2xl border border-amber-200/90 space-y-3">
-                        <div class="flex items-center gap-2">
-                            <i data-lucide="heart-handshake" class="w-4 h-4 text-amber-700"></i>
-                            <h4 class="text-xs font-bold text-amber-950 uppercase tracking-wide">Tarikh Perkahwinan & Penceraian (Pilihan)</h4>
-                        </div>
-                        <div id="marriageEntriesContainer" class="space-y-3"></div>
-                    </div>
-
-                    <div id="editParentsWrapper" class="hidden sm:col-span-2 bg-emerald-50/70 p-4 rounded-2xl border border-emerald-200/90 space-y-3">
-                        <div class="flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-2">
-                                <i data-lucide="git-fork" class="w-4 h-4 text-emerald-700"></i>
-                                <h4 class="text-xs font-bold text-emerald-950 uppercase tracking-wide">Pilih Ibu & Bapa (Data Sedia Ada)</h4>
-                            </div>
-                            <span class="text-[10.5px] text-slate-500">Pilihan</span>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Bapa</label>
-                                <select id="inputEditFather" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-xs bg-white">
-                                    <option value="">-- Tiada --</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Ibu</label>
-                                <select id="inputEditMother" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-xs bg-white">
-                                    <option value="">-- Tiada --</option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div id="editSpousesWrapper" class="hidden sm:col-span-2 bg-amber-50/70 p-4 rounded-2xl border border-amber-200/90 space-y-3">
-                        <div class="flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-2">
-                                <i data-lucide="heart-handshake" class="w-4 h-4 text-amber-700"></i>
-                                <h4 class="text-xs font-bold text-amber-950 uppercase tracking-wide">Pilih Pasangan (Data Sedia Ada)</h4>
-                            </div>
-                            <button type="button" id="addSpouseSelectRowBtn" class="text-[11px] font-bold text-amber-800 hover:text-amber-950 bg-white hover:bg-amber-100/70 border border-amber-300/80 px-2.5 py-1 rounded-lg transition-colors">
-                                + Tambah Pasangan
-                            </button>
-                        </div>
-                        <div id="editSpousesList" class="space-y-2.5"></div>
-                    </div>
-
-                    <div id="alsoAddOtherParentWrapper" class="hidden sm:col-span-2 bg-indigo-50/70 p-3.5 rounded-2xl border border-indigo-200/80 space-y-2.5">
-                        <label class="flex items-center gap-2.5 cursor-pointer">
-                            <input id="inputAlsoAddOtherParent" type="checkbox" class="w-4 h-4 rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500">
-                            <span id="alsoAddOtherParentLabel" class="text-xs font-bold text-indigo-950">Tambah Pasangan Sekaligus</span>
-                        </label>
-                        <div id="secondParentFields" class="hidden pt-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <div>
-                                <label id="secondParentNameLabel" class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Nama Ibu</label>
-                                <input id="inputSecondParentName" type="text" placeholder="Contoh: Hajah Aminah binti Ali" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-indigo-600 outline-none text-xs bg-white">
-                            </div>
-                            <div>
-                                <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Panggilan / Gelaran</label>
-                                <input id="inputSecondParentNickname" type="text" placeholder="Contoh: Mak Long" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-indigo-600 outline-none text-xs bg-white">
-                            </div>
-                        </div>
+                    <div id="deathDateWrapper" class="hidden">
+                        <label for="inputDeathDate" class="block text-xs font-bold text-slate-700 mb-1">Tarikh Meninggal Dunia</label>
+                        <input id="inputDeathDate" type="date" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm">
                     </div>
 
                     <div class="sm:col-span-2">
-                        <label for="inputIsAdopted" class="flex items-start gap-3 p-3.5 rounded-2xl border border-sky-200 bg-sky-50/60 hover:bg-sky-50 cursor-pointer transition-colors">
-                            <input id="inputIsAdopted" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-sky-300 text-sky-600 focus:ring-sky-500">
-                            <div>
-                                <span class="block text-xs font-bold text-sky-950 uppercase tracking-wide">Tandakan sebagai Anak Angkat</span>
-                                <span class="block text-[11px] text-slate-600 mt-0.5">Paparkan lencana khas "Anak Angkat" pada kad serta garisan penghubung putus-putus daripada ibu bapa angkat.</span>
-                            </div>
+                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                            <input id="inputIsAdopted" type="checkbox" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500">
+                            <span>Tandakan sebagai <strong>Anak Angkat</strong></span>
                         </label>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Negeri Lahir / Asal</label>
-                        <select id="inputBirthState" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none bg-white">
-                            <option value="">-- Pilih Negeri --</option>
-                        </select>
+                        <label for="inputBirthState" class="block text-xs font-bold text-slate-700 mb-1">Negeri Asal / Kelahiran</label>
+                        <select id="inputBirthState" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm bg-white"></select>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Daerah Lahir / Asal</label>
-                        <select id="inputBirthDistrict" disabled class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none bg-white disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed">
-                            <option value="">-- Pilih Daerah --</option>
-                        </select>
+                        <label for="inputBirthDistrict" class="block text-xs font-bold text-slate-700 mb-1">Daerah / Bahagian</label>
+                        <select id="inputBirthDistrict" disabled class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm bg-white disabled:bg-slate-100"></select>
                     </div>
 
                     <div id="customBirthPlaceWrapper" class="hidden sm:col-span-2">
-                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nyatakan Lokasi / Negara</label>
-                        <input id="inputBirthCustom" type="text" placeholder="Contoh: Singapura / Jakarta, Indonesia" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none">
+                        <label for="inputBirthCustom" class="block text-xs font-bold text-slate-700 mb-1">Nyatakan Tempat Asal / Negara</label>
+                        <input id="inputBirthCustom" type="text" placeholder="Contoh: Singapura / Brunei / London" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm">
                     </div>
 
                     <div class="sm:col-span-2">
-                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Pekerjaan</label>
-                        <input id="inputOccupation" type="text" placeholder="Contoh: Jurutera Awam" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none">
-                    </div>
-
-                    <div class="sm:col-span-2">
-                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Kisah / Kenangan Ringkas</label>
-                        <textarea id="inputBio" rows="3" placeholder="Catatkan kisah hidup, hobi, atau kenangan istimewa bersama beliau..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none resize-none"></textarea>
+                        <label for="inputOccupation" class="block text-xs font-bold text-slate-700 mb-1">Pekerjaan / Peranan</label>
+                        <input id="inputOccupation" type="text" placeholder="Contoh: Pesara Guru / Usahawan" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm">
                     </div>
                 </div>
 
-                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
-                    <button id="cancelModalBtn" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs">
+                <div id="editParentsWrapper" class="hidden bg-indigo-50/70 border border-indigo-200/80 rounded-2xl p-3.5 space-y-2.5">
+                    <p class="text-xs font-bold text-indigo-950">Hubungan Ibu / Bapa</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="inputEditFather" class="block text-[11px] font-bold text-slate-600 mb-1">Bapa</label>
+                            <select id="inputEditFather" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-indigo-600 outline-none text-xs bg-white"></select>
+                        </div>
+                        <div>
+                            <label for="inputEditMother" class="block text-[11px] font-bold text-slate-600 mb-1">Ibu</label>
+                            <select id="inputEditMother" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-indigo-600 outline-none text-xs bg-white"></select>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="editSpousesWrapper" class="hidden bg-amber-50/70 border border-amber-200/80 rounded-2xl p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-xs font-bold text-amber-950">Senarai Pasangan</p>
+                        <button id="addSpouseSelectRowBtn" type="button" class="text-[11px] font-bold text-amber-900 bg-white hover:bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-lg transition-colors cursor-pointer">
+                            + Tambah Pasangan
+                        </button>
+                    </div>
+                    <div id="editSpousesList" class="space-y-2"></div>
+                </div>
+
+                <div id="alsoAddOtherParentWrapper" class="hidden bg-indigo-50/60 border border-indigo-200/80 rounded-2xl p-3.5 space-y-2.5">
+                    <label class="inline-flex items-center gap-2 text-xs font-bold text-indigo-950 cursor-pointer">
+                        <input id="inputAlsoAddOtherParent" type="checkbox" class="rounded border-slate-300 text-indigo-600">
+                        <span id="alsoAddOtherParentLabel">Tambah Pasangan Ibu/Bapa Sekaligus</span>
+                    </label>
+                    <div id="secondParentFields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                        <div>
+                            <label id="secondParentNameLabel" for="inputSecondParentName" class="block text-[11px] font-bold text-slate-600 mb-1">Nama Pasangan</label>
+                            <input id="inputSecondParentName" type="text" placeholder="Nama penuh" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs outline-none focus:border-indigo-600">
+                        </div>
+                        <div>
+                            <label for="inputSecondParentNickname" class="block text-[11px] font-bold text-slate-600 mb-1">Panggilan</label>
+                            <input id="inputSecondParentNickname" type="text" placeholder="Gelaran" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs outline-none focus:border-indigo-600">
+                        </div>
+                    </div>
+                </div>
+
+                <div id="marriageFormWrapper" class="hidden bg-amber-50/70 border border-amber-200/80 rounded-2xl p-3.5 space-y-2.5">
+                    <p class="text-xs font-bold text-amber-950">Butiran Perkahwinan</p>
+                    <div id="marriageEntriesContainer" class="space-y-2.5"></div>
+                </div>
+
+                <div>
+                    <label for="inputBio" class="block text-xs font-bold text-slate-700 mb-1">Kisah & Catatan Kenangan</label>
+                    <textarea id="inputBio" rows="3" placeholder="Tuliskan kisah hidup, sumbangan atau kenangan bersama ahli keluarga..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm"></textarea>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+                    <button id="cancelModalBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer">
                         Batal
                     </button>
-                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs shadow-md flex items-center gap-1.5">
-                        <i data-lucide="check" class="w-4 h-4 text-amber-300"></i>
-                        <span>Simpan Rekod</span>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer">
+                        Simpan Rekod
                     </button>
                 </div>
             </form>
@@ -887,86 +865,154 @@
     </div>
 
     <!-- ================= MODAL PENGESAHAN ================= -->
-    <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-sm w-full p-6 text-center">
-            <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto mb-3">
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-sm w-full p-6 text-center space-y-4">
+            <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
                 <i data-lucide="alert-triangle" class="w-6 h-6"></i>
             </div>
-            <h3 id="confirmTitle" class="font-serif font-bold text-lg text-slate-900">Sahkan Tindakan</h3>
-            <p id="confirmMessage" class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">Adakah anda pasti?</p>
-            <div class="mt-5 flex items-center gap-2.5">
-                <button id="confirmCancelBtn" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs">
+            <div>
+                <h3 id="confirmTitle" class="font-serif font-bold text-lg text-slate-900">Sahkan Tindakan</h3>
+                <p id="confirmMessage" class="text-xs text-slate-600 mt-1.5 leading-relaxed">Adakah anda pasti mahu meneruskan tindakan ini?</p>
+            </div>
+            <div class="flex items-center justify-center gap-2.5 pt-1">
+                <button id="confirmCancelBtn" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer">
                     Batal
                 </button>
-                <button id="confirmProceedBtn" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm">
+                <button id="confirmProceedBtn" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer">
                     Teruskan
                 </button>
             </div>
         </div>
     </div>
 
-    <!-- ================= MODAL POPUP MESEJ REFRESH VERSI BAHARU ================= -->
-    <div id="versionRefreshModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl shadow-2xl border border-emerald-950/15 max-w-md w-full overflow-hidden">
-            <div class="px-6 py-4 bg-gradient-to-r from-emerald-900 to-emerald-800 text-white flex items-center justify-between">
+    <!-- ================= MODAL NOTIFIKASI VERSI BAHARU ================= -->
+    <div id="versionRefreshModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
+            <div class="bg-gradient-to-r from-amber-600 to-amber-700 px-6 py-4 text-white flex items-center justify-between">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-xl bg-white/15 text-amber-300 flex items-center justify-center shrink-0">
-                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    <i data-lucide="sparkles" class="w-5 h-5 text-amber-200"></i>
+                    <h3 class="font-serif font-bold text-base">Kemaskini Versi Tersedia</h3>
+                </div>
+                <button id="closeVersionRefreshBtn" type="button" class="p-1 rounded-lg hover:bg-white/15 text-white cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4 text-xs sm:text-sm text-slate-700">
+                <p class="leading-relaxed">
+                    Versi baharu aplikasi atau struktur data salasilah telah dikesan. Muat semula halaman untuk memastikan paparan dan penyelarasan awan berada dalam keadaan terkini.
+                </p>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button id="dismissVersionRefreshBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer">
+                        Nanti Sahaja
+                    </button>
+                    <button id="reloadNowVersionRefreshBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer">
+                        Muat Semula Sekarang
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= POPUP LOG MASUK GMAIL & KAWALAN PERANAN ================= -->
+    <div id="gmailAccessModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="bg-gradient-to-r from-emerald-800 to-emerald-950 px-6 py-4 text-white flex items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center text-amber-300">
+                        <i data-lucide="mail" class="w-5 h-5"></i>
                     </div>
                     <div>
-                        <h3 class="font-serif font-bold text-base sm:text-lg leading-tight">Kemaskini Versi WarisanKita</h3>
-                        <p class="text-[11px] text-emerald-200">Pemberitahuan penting untuk semua pengguna</p>
+                        <h3 class="font-serif font-bold text-base sm:text-lg leading-tight">Log Masuk Akaun Gmail</h3>
+                        <p class="text-[11px] text-emerald-200">Akses Salasilah Keluarga WarisanKita</p>
                     </div>
                 </div>
-                <button id="closeVersionRefreshBtn" type="button" title="Tutup" class="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors">
+                <button id="closeGmailAccessBtn" type="button" title="Tutup" class="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer">
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
 
-            <div class="p-6 space-y-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
-                <p>Assalamualaikum / Hai semua,</p>
-                <p>
-                    Sistem Salasilah Keluarga <strong class="text-emerald-950">WarisanKita</strong> baru sahaja dikemas kini dengan versi baharu.
-                </p>
-                <div class="bg-amber-50/90 border border-amber-200/90 text-amber-950 rounded-2xl p-3.5 text-xs space-y-2">
-                    <p>
-                        Mohon semua ahli keluarga untuk <strong>refresh</strong> halaman laman web sebelum menambah atau menyunting sebarang maklumat bagi memastikan perubahan menggunakan versi terkini dan tidak kembali kepada data lama:
-                    </p>
-                    <ul class="list-disc pl-4 space-y-1">
-                        <li><strong>Komputer</strong>: Tekan <strong>Ctrl + F5</strong> (atau <strong>Cmd + Shift + R</strong> pada Mac).</li>
-                        <li><strong>Telefon / Tablet</strong>: Tarik ke bawah untuk <em>refresh</em> (<em>pull-to-refresh</em>), atau buka menu pelayar (<code>⋮</code> / <code>...</code>) dan pilih <strong>Reload</strong> / <strong>Refresh</strong>.</li>
-                    </ul>
+            <div class="p-6 overflow-y-auto space-y-5 text-xs sm:text-sm text-slate-700">
+                <div class="bg-sage-50/90 border border-emerald-900/10 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div>
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Sesi Semasa</p>
+                            <p id="modalSessionUserEmail" class="font-bold text-emerald-950">Sila log masuk dengan Gmail anda</p>
+                        </div>
+                        <span id="modalSessionRolePill" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-200 text-slate-800">Menunggu Log Masuk</span>
+                    </div>
+
+                    <div class="space-y-2 pt-1">
+                        <label for="gmailLoginInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600">Alamat Gmail (Pilihan)</label>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input id="gmailLoginInput" type="email" placeholder="nama@gmail.com" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-xs bg-white">
+                            <button id="gmailSignInBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 transition-colors shrink-0 cursor-pointer">
+                                <i data-lucide="mail" class="w-3.5 h-3.5 text-amber-300"></i>
+                                <span>Log Masuk Google</span>
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-slate-600">
+                            Gunakan akaun Gmail anda untuk mengakses salasilah keluarga <strong>WarisanKita</strong>.
+                        </p>
+                        <div class="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                            <p class="text-[11px] text-slate-500">Akaun ahli keluarga tanpa peranan khas akan bermula sebagai <strong>View Only</strong> selepas log masuk.</p>
+                            <button id="gmailSignOutBtn" type="button" class="hidden text-[11px] font-bold text-rose-600 hover:text-rose-700 underline cursor-pointer">
+                                Log Keluar
+                            </button>
+                        </div>
+                    </div>
                 </div>
-                <p class="text-xs text-slate-600">
-                    Jika maklumat masih kelihatan lama selepas di-<em>refresh</em>, sila tutup tab atau pelayar ini sepenuhnya dan buka semula pautan <strong>WarisanKita</strong>.
-                </p>
-                <p class="text-xs text-slate-500">Terima kasih atas kerjasama semua!</p>
+
+                <div id="superadminRoleManagerSection" class="hidden bg-amber-50/70 border border-amber-200/90 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-start sm:items-center justify-between gap-2.5">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-amber-950 flex items-center gap-1.5 leading-snug">
+                            <i data-lucide="user-cog" class="w-3.5 h-3.5 text-amber-700 shrink-0"></i>
+                            <span>Senarai Akses Gmail Ahli</span>
+                        </h4>
+                        <span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300/80 whitespace-nowrap shrink-0">Kawalan Peranan</span>
+                    </div>
+
+                    <div id="superadminGrantControls" class="hidden space-y-2.5">
+                        <p class="text-[11px] font-semibold text-emerald-950">Tetapkan akses <strong>Editor</strong> atau <strong>View Only</strong> kepada Gmail pengguna:</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <input id="grantMemberEmailInput" type="email" placeholder="ahli@gmail.com" class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-xs bg-white">
+                            <select id="grantMemberRoleSelect" class="px-2.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-xs font-semibold bg-white">
+                                <option value="editor">Editor</option>
+                                <option value="view">View Only</option>
+                            </select>
+                        </div>
+                        <button id="grantMemberRoleBtn" type="button" class="w-full py-2 px-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                            <i data-lucide="key-round" class="w-3.5 h-3.5 text-amber-300"></i>
+                            <span>Berikan / Kemaskini Akses Gmail</span>
+                        </button>
+                    </div>
+
+                    <div class="space-y-1.5 pt-1">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Senarai Gmail Didaftarkan</p>
+                        <div id="roleAssignmentsList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+                    </div>
+                </div>
             </div>
 
-            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200/80 flex items-center justify-end gap-2.5">
-                <button id="dismissVersionRefreshBtn" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-colors">
-                    Faham
-                </button>
-                <button id="reloadNowVersionRefreshBtn" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition-colors">
-                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-amber-300"></i>
-                    <span>Refresh Sekarang</span>
+            <div id="gmailModalFooter" class="px-6 py-3.5 bg-slate-50 border-t border-slate-200/80 flex items-center justify-end shrink-0">
+                <button id="doneGmailAccessBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs transition-colors cursor-pointer">
+                    Selesai
                 </button>
             </div>
         </div>
     </div>
 
     <!-- ================= NOTIFIKASI TOAST ================= -->
-    <div id="toastBox" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-300">
-        <div class="bg-emerald-950 text-white text-xs font-medium px-4 py-2.5 rounded-2xl shadow-xl border border-emerald-700/50 flex items-center gap-2">
-            <i data-lucide="check-circle-2" class="w-4 h-4 text-amber-300 shrink-0"></i>
-            <span id="toastText">Berjaya disimpan</span>
-        </div>
+    <div id="toastBox" class="pointer-events-none fixed bottom-20 right-4 z-50 opacity-0 translate-y-2 transition-all duration-200 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 max-w-sm">
+        <i data-lucide="info" class="w-4 h-4 text-amber-300 shrink-0"></i>
+        <span id="toastText">Notifikasi</span>
     </div>
 
     <!-- ================= LOGIK JAVASCRIPT APLIKASI ================= -->
     <script>
         const APP_DATA_VERSION = 2;
         const STORAGE_KEY = `warisankita_family_tree_v${APP_DATA_VERSION}`;
+        const ACCESS_CONTROL_STORAGE_KEY = `warisankita_gmail_access_v${APP_DATA_VERSION}`;
+        const FIXED_SUPERADMIN_EMAIL = 'aonejai@gmail.com';
         const SUPABASE_URL = 'https://tdviutijtxnqhbbbxagx.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_pRPuAZouJr62A-lL-_5wwQ_xJxbrlGX';
         const SUPABASE_TABLE = 'family_members';
@@ -1089,10 +1135,324 @@
         const GITHUB_INDEX_CHECK_INTERVAL_MS = 10000;
         let remainingSyncSeconds = Math.round(AUTO_SYNC_INTERVAL_MS / 1000);
 
+        let accessState = {
+            currentUserEmail: '',
+            superadminEmail: 'aonejai@gmail.com',
+            superadminVerified: false,
+            roleAssignments: {}
+        };
+
         function getMember(id) {
             if (id === null || id === undefined) return undefined;
             const targetId = String(id);
             return members.find(m => String(m.id) === targetId);
+        }
+
+        function normalizeGmailAddress(email) {
+            return String(email || '').trim().toLowerCase();
+        }
+
+        function isValidGmailFormat(email) {
+            const norm = normalizeGmailAddress(email);
+            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(norm);
+        }
+
+        function getCurrentUserRole() {
+            const email = normalizeGmailAddress(accessState.currentUserEmail);
+            const superEmail = normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL);
+            if (!email) return 'view';
+            if (superEmail && email === superEmail) {
+                return accessState.superadminVerified ? 'superadmin' : 'view';
+            }
+            const assigned = accessState.roleAssignments && accessState.roleAssignments[email];
+            if (assigned === 'editor' || assigned === 'superadmin') return assigned;
+            return 'view';
+        }
+
+        function getRoleLabel(role) {
+            if (role === 'superadmin') return 'Superadmin';
+            if (role === 'editor') return 'Editor';
+            return 'View Only';
+        }
+
+        function isAuthenticatedGmailSession() {
+            return Boolean(normalizeGmailAddress(accessState.currentUserEmail));
+        }
+
+        function canEditFamilyData() {
+            if (!isAuthenticatedGmailSession()) return false;
+            const role = getCurrentUserRole();
+            return role === 'superadmin' || role === 'editor';
+        }
+
+        function isSuperadminUser() {
+            if (!isAuthenticatedGmailSession()) return false;
+            return getCurrentUserRole() === 'superadmin';
+        }
+
+        function saveAccessControlState() {
+            try {
+                const email = normalizeGmailAddress(accessState.currentUserEmail);
+                const isSuperSession = email === normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL) && Boolean(accessState.superadminVerified);
+                localStorage.setItem(ACCESS_CONTROL_STORAGE_KEY, JSON.stringify({
+                    currentUserEmail: email,
+                    superadminEmail: normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL),
+                    superadminVerified: isSuperSession,
+                    roleAssignments: accessState.roleAssignments || {}
+                }));
+            } catch (err) {
+                console.warn('Gagal menyimpan tetapan akses Gmail:', err);
+            }
+        }
+
+        function loadAccessControlState() {
+            const lockedSuper = normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL);
+            accessState = {
+                currentUserEmail: '',
+                superadminEmail: lockedSuper,
+                superadminVerified: false,
+                roleAssignments: {}
+            };
+            try {
+                const raw = localStorage.getItem(ACCESS_CONTROL_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') {
+                        const savedEmail = normalizeGmailAddress(parsed.currentUserEmail);
+                        accessState.currentUserEmail = savedEmail;
+                        accessState.superadminEmail = lockedSuper;
+                        accessState.superadminVerified = (savedEmail === lockedSuper) && Boolean(parsed.superadminVerified);
+                        if (parsed.roleAssignments && typeof parsed.roleAssignments === 'object') {
+                            const cleanMap = {};
+                            Object.keys(parsed.roleAssignments).forEach(k => {
+                                const nk = normalizeGmailAddress(k);
+                                const val = parsed.roleAssignments[k];
+                                if (nk && nk !== lockedSuper && (val === 'editor' || val === 'view' || val === 'superadmin')) {
+                                    cleanMap[nk] = val;
+                                }
+                            });
+                            accessState.roleAssignments = cleanMap;
+                        }
+                    }
+                }
+            } catch (err) {
+                console.warn('Gagal membaca tetapan akses Gmail:', err);
+            }
+            accessState.superadminEmail = lockedSuper;
+        }
+
+        function applyAuthenticatedGoogleUser(userObj) {
+            const lockedSuper = normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL);
+            if (!userObj || !userObj.email) {
+                accessState.currentUserEmail = '';
+                accessState.superadminVerified = false;
+                saveAccessControlState();
+                refreshAccessRoleUI();
+                return;
+            }
+            const verifiedEmail = normalizeGmailAddress(userObj.email);
+            accessState.currentUserEmail = verifiedEmail;
+            accessState.superadminEmail = lockedSuper;
+            accessState.superadminVerified = (verifiedEmail === lockedSuper);
+            saveAccessControlState();
+            refreshAccessRoleUI();
+        }
+
+        async function startGoogleOAuthSignIn(preferredEmail = '') {
+            if (!cloudReady || !supabaseClient || !supabaseClient.auth || typeof supabaseClient.auth.signInWithOAuth !== 'function') {
+                showToast('Sambungan Supabase Auth tidak aktif. Semak konfigurasi Supabase.');
+                return;
+            }
+            try {
+                const redirectTo = `${window.location.origin}${window.location.pathname}`;
+                const options = { redirectTo };
+                if (preferredEmail && isValidGmailFormat(preferredEmail)) {
+                    options.queryParams = { login_hint: preferredEmail };
+                }
+                const { error } = await supabaseClient.auth.signInWithOAuth({
+                    provider: 'google',
+                    options
+                });
+                if (error) {
+                    throw error;
+                }
+            } catch (err) {
+                console.warn('Gagal memulakan log masuk Google OAuth:', err);
+                const msg = err && err.message ? err.message : 'Ralat log masuk Google';
+                showToast(`Gagal log masuk Google: ${msg}`);
+            }
+        }
+
+        async function initSupabaseGoogleAuthSession() {
+            if (!cloudReady || !supabaseClient || !supabaseClient.auth) return;
+            try {
+                if (typeof supabaseClient.auth.getSession === 'function') {
+                    const { data, error } = await supabaseClient.auth.getSession();
+                    if (!error && data && data.session && data.session.user) {
+                        applyAuthenticatedGoogleUser(data.session.user);
+                    }
+                }
+                if (typeof supabaseClient.auth.onAuthStateChange === 'function') {
+                    supabaseClient.auth.onAuthStateChange((event, session) => {
+                        if (session && session.user) {
+                            applyAuthenticatedGoogleUser(session.user);
+                            if (event === 'SIGNED_IN') {
+                                showToast(`Log masuk Google berjaya: ${normalizeGmailAddress(session.user.email)}`);
+                            }
+                        } else if (event === 'SIGNED_OUT') {
+                            applyAuthenticatedGoogleUser(null);
+                        }
+                    });
+                }
+            } catch (err) {
+                console.warn('Gagal menyemak sesi Google Auth Supabase:', err);
+            }
+        }
+
+        function refreshAccessRoleUI() {
+            const isLoggedIn = isAuthenticatedGmailSession();
+            const role = getCurrentUserRole();
+            const roleLabel = isLoggedIn ? getRoleLabel(role) : 'Belum Log Masuk';
+            const canEdit = canEditFamilyData();
+            const isSuper = isSuperadminUser();
+            const email = normalizeGmailAddress(accessState.currentUserEmail);
+
+            const roleBadgeText = document.getElementById('currentRoleBadgeText');
+            const gmailBadgeText = document.getElementById('currentGmailBadgeText');
+            if (roleBadgeText) roleBadgeText.textContent = roleLabel;
+            if (gmailBadgeText) {
+                gmailBadgeText.textContent = email ? `• ${email}` : '• Belum log masuk';
+            }
+
+            const mainEl = document.querySelector('main');
+            if (mainEl) {
+                mainEl.classList.toggle('pointer-events-none', !isLoggedIn);
+                mainEl.classList.toggle('blur-xs', !isLoggedIn);
+                mainEl.classList.toggle('opacity-20', !isLoggedIn);
+            }
+            const nodesContainer = document.getElementById('nodesContainer');
+            if (nodesContainer) {
+                nodesContainer.classList.toggle('invisible', !isLoggedIn);
+            }
+
+            const closeGmailBtn = document.getElementById('closeGmailAccessBtn');
+            const gmailModalFooter = document.getElementById('gmailModalFooter');
+            if (closeGmailBtn) {
+                closeGmailBtn.classList.toggle('hidden', !isLoggedIn);
+            }
+            if (gmailModalFooter) {
+                gmailModalFooter.classList.toggle('hidden', !isLoggedIn);
+            }
+
+            const sessionEmailEl = document.getElementById('modalSessionUserEmail');
+            const sessionRolePill = document.getElementById('modalSessionRolePill');
+            const signOutBtn = document.getElementById('gmailSignOutBtn');
+            const roleManagerSection = document.getElementById('superadminRoleManagerSection');
+            const grantControls = document.getElementById('superadminGrantControls');
+            const listEl = document.getElementById('roleAssignmentsList');
+
+            if (sessionEmailEl) {
+                sessionEmailEl.textContent = email || 'Belum log masuk Gmail';
+            }
+            if (sessionRolePill) {
+                sessionRolePill.textContent = roleLabel;
+            }
+            if (signOutBtn) {
+                signOutBtn.classList.toggle('hidden', !email);
+            }
+            if (roleManagerSection) {
+                roleManagerSection.classList.toggle('hidden', !isSuper);
+            }
+            if (grantControls) {
+                grantControls.classList.toggle('hidden', !isSuper);
+            }
+
+            if (listEl && isSuper) {
+                const entries = Object.entries(accessState.roleAssignments || {});
+                if (entries.length === 0) {
+                    listEl.innerHTML = `<p class="text-[11px] text-slate-500 italic">Tiada Gmail lain didaftarkan lagi. Semua Gmail lain akan mendapat akses <strong>View Only</strong> secara lalai.</p>`;
+                } else {
+                    listEl.innerHTML = entries.map(([addr, assignedRole]) => {
+                        const assignedLabel = getRoleLabel(assignedRole);
+                        const removeBtnHtml = isSuper
+                            ? `<button type="button" data-remove-role-email="${escapeHtml(addr)}" class="remove-role-btn text-[10.5px] font-bold text-rose-600 hover:text-rose-800 px-2 py-0.5 rounded-lg hover:bg-rose-50 cursor-pointer">Buang</button>`
+                            : '';
+                        return `
+                            <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-amber-200/70 text-xs">
+                                <div class="min-w-0">
+                                    <p class="font-semibold text-slate-800 truncate">${escapeHtml(addr)}</p>
+                                    <p class="text-[10.5px] font-bold text-emerald-800">${escapeHtml(assignedLabel)}</p>
+                                </div>
+                                ${removeBtnHtml}
+                            </div>
+                        `;
+                    }).join('');
+
+                    listEl.querySelectorAll('.remove-role-btn').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            if (!isSuperadminUser()) {
+                                showToast('Hanya Superadmin boleh membuang akses Gmail.');
+                                return;
+                            }
+                            const targetAddr = normalizeGmailAddress(btn.dataset.removeRoleEmail);
+                            if (targetAddr && accessState.roleAssignments[targetAddr]) {
+                                delete accessState.roleAssignments[targetAddr];
+                                saveAccessControlState();
+                                refreshAccessRoleUI();
+                                showToast(`Akses khusus untuk ${targetAddr} telah dibuang (kembali ke View Only).`);
+                            }
+                        });
+                    });
+                }
+            }
+
+            const editActionIds = [
+                'addRootFounderBtn',
+                'emptyAddFirstBtn',
+                'clearAllDataBtn',
+                'btnAddChild',
+                'btnAddSpouse',
+                'btnAddParent',
+                'btnEditMember',
+                'drawerEditMarriageBtn',
+                'btnDeleteMember'
+            ];
+            editActionIds.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.disabled = !canEdit;
+                el.classList.toggle('opacity-50', !canEdit);
+                el.classList.toggle('cursor-not-allowed', !canEdit);
+            });
+
+            const importInputs = ['importJsonInput', 'emptyImportInput', 'inputPhotoFile'];
+            importInputs.forEach(id => {
+                const inp = document.getElementById(id);
+                if (inp) inp.disabled = !canEdit;
+            });
+        }
+
+        function ensureEditPermission(actionDesc = 'mengubah rekod salasilah') {
+            if (canEditFamilyData()) return true;
+            showToast(`Mod View Only: Sila log masuk Gmail dengan akses Editor atau Superadmin untuk ${actionDesc}.`);
+            return false;
+        }
+
+        function openGmailAccessModal() {
+            refreshAccessRoleUI();
+            const modal = document.getElementById('gmailAccessModal');
+            if (modal) modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeGmailAccessModal() {
+            if (!isAuthenticatedGmailSession()) {
+                openGmailAccessModal();
+                showToast('Sila log masuk akaun Gmail terlebih dahulu.');
+                return;
+            }
+            const modal = document.getElementById('gmailAccessModal');
+            if (modal) modal.classList.add('hidden');
         }
 
         function formatCurrentClockTime() {
@@ -1175,6 +1535,9 @@
 
         async function pushMembersToCloudInternal() {
             if (!cloudReady || !supabaseClient) return false;
+            if (!canEditFamilyData()) {
+                return false;
+            }
             repairBidirectionalRelationships();
             const nowIso = new Date().toISOString();
 
@@ -1237,7 +1600,8 @@
                     return Number.isFinite(num) && num > maxVal ? num : maxVal;
                 }, Date.now());
 
-                for (const [logicalId, normPayload] of payloadMap.entries()) {
+                for (const [, normPayload] of payloadMap.entries()) {
+                    const logicalId = String(normPayload.id);
                     const existingRow = existingByPayloadId.get(logicalId);
                     if (existingRow && existingRow.id !== undefined && existingRow.id !== null) {
                         const { data: updData, error: updErr } = await supabaseClient
@@ -1389,7 +1753,7 @@
 
             const hasUnsavedLocalEdit = (Boolean(cloudSyncTimer) || (Date.now() - lastLocalMutationAt < 5000))
                 && serializeMembersForComparison(members) !== lastSyncedSnapshot;
-            if (hasUnsavedLocalEdit && members.length > 0) {
+            if (hasUnsavedLocalEdit && members.length > 0 && canEditFamilyData()) {
                 if (cloudSyncTimer) {
                     clearTimeout(cloudSyncTimer);
                     cloudSyncTimer = null;
@@ -1433,12 +1797,13 @@
                         const activeMember = getMember(selectedMemberId);
                         if (activeMember) {
                             populateProfileDrawer(activeMember);
+                            renderDrawerRelations(activeMember);
                         } else {
                             selectedMemberId = null;
                             closeProfileDrawer();
                         }
                     }
-                } else if (Array.isArray(data) && data.length === 0 && members.length > 0 && !showFeedback) {
+                } else if (Array.isArray(data) && data.length === 0 && members.length > 0 && !showFeedback && canEditFamilyData()) {
                     await pushMembersToCloudInternal();
                 }
 
@@ -1528,7 +1893,8 @@
                     clearTimeout(cloudSyncTimer);
                     cloudSyncTimer = null;
                 }
-                const hasLocalChangesToPush = members.length > 0
+                const hasLocalChangesToPush = canEditFamilyData()
+                    && members.length > 0
                     && lastLocalMutationAt > 0
                     && serializeMembersForComparison(members) !== lastSyncedSnapshot;
                 if (hasLocalChangesToPush) {
@@ -1675,6 +2041,10 @@
         }
 
         function saveToStorage(syncImmediate = false) {
+            if (!canEditFamilyData()) {
+                showToast('Mod View Only: Perubahan tidak disimpan.');
+                return;
+            }
             try {
                 repairBidirectionalRelationships();
                 lastLocalMutationAt = Date.now();
@@ -2414,33 +2784,12 @@
                     return compareSiblingsOldestToYoungest(groupA[0].member, groupB[0].member);
                 });
 
-                const isAzwaniGroup = (grp) => grp.some(g => {
-                    const n = `${g.member.name || ''} ${g.member.nickname || ''}`.toLowerCase();
-                    return n.includes('mohammad azwani') || n.includes('azwani');
-                });
-                const isTermidziGroup = (grp) => grp.some(g => {
-                    const n = `${g.member.name || ''} ${g.member.nickname || ''}`.toLowerCase();
-                    return n.includes('ahmad termidzi') || n.includes('termidzi');
-                });
-
-                const azwaniIdx = coupleGroups.findIndex(isAzwaniGroup);
-                const termidziIdx = coupleGroups.findIndex(isTermidziGroup);
-                if (azwaniIdx !== -1 && termidziIdx !== -1 && termidziIdx !== azwaniIdx + 1) {
-                    const [termidziGroup] = coupleGroups.splice(termidziIdx, 1);
-                    const nextAzwaniIdx = coupleGroups.findIndex(isAzwaniGroup);
-                    coupleGroups.splice(nextAzwaniIdx + 1, 0, termidziGroup);
-                }
-
                 let cursorX = 80;
                 coupleGroups.forEach((group, gIdx) => {
                     const groupW = group.length * CARD_W + (group.length - 1) * SPOUSE_GAP;
                     const minAllowedX = gIdx === 0 ? 80 : cursorX + COUPLE_GROUP_GAP;
                     const rawStartX = Math.min(...group.map(g => g.pos.x));
-                    const finalStartX = gIdx === 0
-                        ? Math.max(rawStartX, minAllowedX)
-                        : (isTermidziGroup(group) && isAzwaniGroup(coupleGroups[gIdx - 1])
-                            ? minAllowedX
-                            : Math.max(rawStartX, minAllowedX));
+                    const finalStartX = Math.max(rawStartX, minAllowedX);
                     const shiftX = finalStartX - rawStartX;
 
                     group.forEach((entry, idx) => {
@@ -2546,18 +2895,22 @@
             const emptyOverlay = document.getElementById('emptyStateOverlay');
             const clearHighlightBtn = document.getElementById('clearHighlightBtn');
 
+            if (!nodesContainer || !svg) return;
+
             nodesContainer.innerHTML = '';
             svg.innerHTML = '';
 
             updateStatisticsAndLegend();
 
             if (members.length === 0) {
-                emptyOverlay.classList.remove('hidden');
-                clearHighlightBtn.classList.add('hidden');
-                clearHighlightBtn.classList.remove('flex');
+                if (emptyOverlay) emptyOverlay.classList.remove('hidden');
+                if (clearHighlightBtn) {
+                    clearHighlightBtn.classList.add('hidden');
+                    clearHighlightBtn.classList.remove('flex');
+                }
                 return;
             }
-            emptyOverlay.classList.add('hidden');
+            if (emptyOverlay) emptyOverlay.classList.add('hidden');
 
             const hasBranchFocus = Boolean(branchFocusRootId && getMember(branchFocusRootId));
             const hasKinshipPathFocus = kinshipPairHighlightIds.size > 0;
@@ -2569,17 +2922,18 @@
                 || activeGenderFilter !== 'all'
                 || activeMaritalFilter !== 'all'
                 || activeStateFilter !== 'all';
-            if (hasFocus) {
-                clearHighlightBtn.classList.remove('hidden');
-                clearHighlightBtn.classList.add('flex');
-            } else {
-                clearHighlightBtn.classList.add('hidden');
-                clearHighlightBtn.classList.remove('flex');
+
+            if (clearHighlightBtn) {
+                if (hasFocus) {
+                    clearHighlightBtn.classList.remove('hidden');
+                    clearHighlightBtn.classList.add('flex');
+                } else {
+                    clearHighlightBtn.classList.add('hidden');
+                    clearHighlightBtn.classList.remove('flex');
+                }
             }
 
             const highlightedSet = hasBranchFocus ? getBranchFocusSet() : getHighlightedSet();
-            const connectorBadges = [];
-            let connectorSeq = 0;
 
             let maxRight = 1200;
             let maxBottom = 800;
@@ -2703,72 +3057,6 @@
                     validParents.some(vp => highlightedSet.has(vp.id))
                 );
 
-                const isAmirahChild = Boolean(
-                    (child.name && child.name.toLowerCase().includes('amirah')) ||
-                    (child.nickname && child.nickname.toLowerCase().includes('amirah'))
-                );
-
-                if (isAmirahChild) {
-                    const label = String.fromCharCode(65 + (connectorSeq % 26)) +
-                        (connectorSeq >= 26 ? Math.floor(connectorSeq / 26) : '');
-                    connectorSeq++;
-
-                    const parentBadgeX = startX;
-                    const parentBadgeY = parentBottomY + 26;
-                    const childBadgeX = endX;
-                    const childBadgeY = Math.max(parentBottomY + 54, endY - 26);
-
-                    const isAdoptedChild = Boolean(child.isAdopted);
-                    const connectorLineClass = `page-connector-line${isAdoptedChild ? ' adopted-connector' : ''}${hasFocus && !isPathHighlighted ? ' dimmed' : ''}`;
-
-                    const pToChildLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-                    pToChildLine.setAttribute('x1', startX);
-                    pToChildLine.setAttribute('y1', startY);
-                    pToChildLine.setAttribute('x2', parentBadgeX);
-                    pToChildLine.setAttribute('y2', parentBadgeY);
-                    pToChildLine.setAttribute('class', connectorLineClass);
-                    pToChildLine.style.strokeDasharray = isAdoptedChild ? '6 5' : 'none';
-                    if (isPathHighlighted) {
-                        pToChildLine.style.stroke = '#b45309';
-                        pToChildLine.style.strokeWidth = '3px';
-                    }
-                    svg.appendChild(pToChildLine);
-
-                    const cToChildLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-                    cToChildLine.setAttribute('x1', childBadgeX);
-                    cToChildLine.setAttribute('y1', childBadgeY);
-                    cToChildLine.setAttribute('x2', endX);
-                    cToChildLine.setAttribute('y2', endY);
-                    cToChildLine.setAttribute('class', connectorLineClass);
-                    cToChildLine.style.strokeDasharray = isAdoptedChild ? '6 5' : 'none';
-                    if (isPathHighlighted) {
-                        cToChildLine.style.stroke = '#b45309';
-                        cToChildLine.style.strokeWidth = '3px';
-                    }
-                    svg.appendChild(cToChildLine);
-
-                    connectorBadges.push({
-                        label,
-                        x: parentBadgeX,
-                        y: parentBadgeY,
-                        focusTargetId: child.id,
-                        partnerLabel: `Anak: ${child.name}`,
-                        dimmed: hasFocus && !isPathHighlighted,
-                        highlighted: isPathHighlighted
-                    });
-
-                    connectorBadges.push({
-                        label,
-                        x: childBadgeX,
-                        y: childBadgeY,
-                        focusTargetId: validParents[0].id,
-                        partnerLabel: `Ibu bapa: ${validParents.map(vp => vp.name).join(' & ')}`,
-                        dimmed: hasFocus && !isPathHighlighted,
-                        highlighted: isPathHighlighted
-                    });
-                    return;
-                }
-
                 const familyKey = validParents
                     .map(vp => vp.id)
                     .sort()
@@ -2797,45 +3085,6 @@
 
                 path.setAttribute('class', cls);
                 svg.appendChild(path);
-            });
-
-            connectorBadges.forEach(item => {
-                const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-                g.setAttribute('class', `page-connector-badge ${item.dimmed ? 'dimmed' : ''}`);
-                g.style.pointerEvents = 'auto';
-
-                const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-                circle.setAttribute('cx', item.x);
-                circle.setAttribute('cy', item.y);
-                circle.setAttribute('r', '13');
-                circle.setAttribute('fill', item.highlighted ? '#fef3c7' : '#ffffff');
-                circle.setAttribute('stroke', item.highlighted ? '#b45309' : '#d97706');
-                circle.setAttribute('stroke-width', '2.2');
-                g.appendChild(circle);
-
-                const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-                txt.setAttribute('x', item.x);
-                txt.setAttribute('y', item.y + 4);
-                txt.setAttribute('text-anchor', 'middle');
-                txt.setAttribute('font-size', '11');
-                txt.setAttribute('font-weight', '800');
-                txt.setAttribute('fill', '#92400e');
-                txt.textContent = item.label;
-                g.appendChild(txt);
-
-                const titleEl = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-                titleEl.textContent = `Connector ${item.label} — ${item.partnerLabel} (Klik untuk fokus)`;
-                g.appendChild(titleEl);
-
-                g.addEventListener('click', (ev) => {
-                    ev.stopPropagation();
-                    expandAncestorsOf(item.focusTargetId);
-                    renderTree();
-                    selectMember(item.focusTargetId, true);
-                    showToast(`Connector ${item.label}: ${item.partnerLabel}`);
-                });
-
-                svg.appendChild(g);
             });
 
             layoutPositions.forEach((pos, memberId) => {
@@ -2950,14 +3199,14 @@
                     const toggleBtn = document.createElement('button');
                     toggleBtn.type = 'button';
                     toggleBtn.title = m.collapsed ? 'Buka Cabang Anak' : 'Kuncupkan Cabang Anak';
-                    toggleBtn.className = 'collapse-branch-btn absolute z-10 w-6 h-6 rounded-full bg-white hover:bg-amber-50 border border-slate-300 hover:border-amber-500 shadow-sm flex items-center justify-center text-[11px] font-bold text-slate-700 hover:text-amber-800 transition-colors';
+                    toggleBtn.className = 'collapse-branch-btn absolute z-10 w-6 h-6 rounded-full bg-white hover:bg-amber-50 border border-slate-300 hover:border-amber-500 shadow-sm flex items-center justify-center text-[11px] font-bold text-slate-700 hover:text-amber-800 transition-colors cursor-pointer';
                     toggleBtn.style.left = `${pos.x + CARD_W / 2 - 12}px`;
                     toggleBtn.style.top = `${pos.y + actualCardH + COLLAPSE_BTN_OFFSET - 12}px`;
                     toggleBtn.textContent = m.collapsed ? '+' : '−';
                     toggleBtn.addEventListener('click', (e) => {
                         e.stopPropagation();
                         m.collapsed = !m.collapsed;
-                        saveToStorage();
+                        if (canEditFamilyData()) saveToStorage();
                         renderTree();
                     });
                     nodesContainer.appendChild(toggleBtn);
@@ -2981,23 +3230,31 @@
 
             const adoptedCount = members.filter(m => m.isAdopted).length;
 
-            document.getElementById('statMembers').textContent = totalMembers;
-            document.getElementById('statGens').textContent = totalGens;
-            document.getElementById('statCouples').textContent = pairSet.size;
+            const statMembers = document.getElementById('statMembers');
+            const statGens = document.getElementById('statGens');
+            const statCouples = document.getElementById('statCouples');
+            if (statMembers) statMembers.textContent = totalMembers;
+            if (statGens) statGens.textContent = totalGens;
+            if (statCouples) statCouples.textContent = pairSet.size;
 
             const adoptedWrap = document.getElementById('statAdoptedWrap');
             const adoptedDivider = document.getElementById('statAdoptedDivider');
             const adoptedEl = document.getElementById('statAdopted');
-            if (adoptedCount > 0) {
-                adoptedWrap.classList.remove('hidden');
-                adoptedWrap.classList.add('flex');
-                adoptedDivider.classList.remove('hidden');
-                adoptedEl.textContent = adoptedCount;
-            } else {
-                adoptedWrap.classList.add('hidden');
-                adoptedWrap.classList.remove('flex');
-                adoptedDivider.classList.add('hidden');
+            if (adoptedWrap && adoptedDivider && adoptedEl) {
+                if (adoptedCount > 0) {
+                    adoptedWrap.classList.remove('hidden');
+                    adoptedWrap.classList.add('flex');
+                    adoptedDivider.classList.remove('hidden');
+                    adoptedEl.textContent = adoptedCount;
+                } else {
+                    adoptedWrap.classList.add('hidden');
+                    adoptedWrap.classList.remove('flex');
+                    adoptedDivider.classList.add('hidden');
+                }
             }
+
+            renderGenerationBadges();
+            updateStatusFilterButtonsUI();
 
             const statsBox = document.getElementById('familyStatsBreakdownContent');
             if (statsBox) {
@@ -3043,7 +3300,7 @@
                 annivBox.classList.remove('hidden');
                 if (allMonthItems.length > 0) {
                     annivList.innerHTML = allMonthItems.slice(0, 6).map(item => `
-                        <button type="button" data-anniv-member="${escapeHtml(item.memberId)}" class="anniv-jump-btn block w-full text-left hover:text-amber-950 font-medium truncate" title="${escapeHtml(item.name + ' — ' + item.note)}">
+                        <button type="button" data-anniv-member="${escapeHtml(item.memberId)}" class="anniv-jump-btn block w-full text-left hover:text-amber-950 font-medium truncate cursor-pointer" title="${escapeHtml(item.name + ' — ' + item.note)}">
                             • <strong>${escapeHtml(item.name)}</strong>: ${escapeHtml(item.note)}
                         </button>
                     `).join('');
@@ -3207,7 +3464,7 @@
 
             const allBtn = document.createElement('button');
             allBtn.type = 'button';
-            allBtn.className = `w-full px-2.5 py-1.5 rounded-xl flex items-center justify-between font-semibold transition-colors ${activeGenerationFilter === null ? 'bg-emerald-800 text-white' : 'bg-slate-100 hover:bg-slate-200/70 text-slate-700'}`;
+            allBtn.className = `w-full px-2.5 py-1.5 rounded-xl flex items-center justify-between font-semibold transition-colors cursor-pointer ${activeGenerationFilter === null ? 'bg-emerald-800 text-white' : 'bg-slate-100 hover:bg-slate-200/70 text-slate-700'}`;
             allBtn.innerHTML = `<span>Semua Generasi</span><span>${totalMembers}</span>`;
             allBtn.addEventListener('click', () => {
                 activeGenerationFilter = null;
@@ -3221,7 +3478,7 @@
                 const genTheme = getGenerationTheme(g);
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = `w-full px-2.5 py-1.5 rounded-xl flex items-center justify-between font-semibold transition-colors border ${isActive ? 'bg-amber-500 text-white border-amber-600 shadow-sm' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200/80'}`;
+                btn.className = `w-full px-2.5 py-1.5 rounded-xl flex items-center justify-between font-semibold transition-colors border cursor-pointer ${isActive ? 'bg-amber-500 text-white border-amber-600 shadow-sm' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200/80'}`;
                 btn.innerHTML = `
                     <span class="inline-flex items-center gap-2">
                         <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${isActive ? '#ffffff' : genTheme.dot};"></span>
@@ -3242,8 +3499,8 @@
                 const key = btn.dataset.statusFilter || 'all';
                 const active = key === activeStatusFilter;
                 btn.className = active
-                    ? 'status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-emerald-800 text-white text-left transition-colors'
-                    : 'status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-left transition-colors';
+                    ? 'status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-emerald-800 text-white text-left transition-colors cursor-pointer'
+                    : 'status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-left transition-colors cursor-pointer';
             });
         }
 
@@ -3313,63 +3570,16 @@
             }) || null;
         }
 
-        function getCurrentMonthAnniversaryNotes(member) {
-            if (!member) return [];
-            const now = new Date();
-            const currentMonth = now.getMonth() + 1;
-            const currentYear = now.getFullYear();
-            const notes = [];
-
-            if (member.birthDate) {
-                const bParts = String(member.birthDate).split('-');
-                if (bParts.length === 3) {
-                    const bMonth = parseInt(bParts[1], 10);
-                    const bYear = parseInt(bParts[0], 10);
-                    if (bMonth === currentMonth) {
-                        const ageNow = !Number.isNaN(bYear) ? Math.max(0, currentYear - bYear) : null;
-                        if (member.status === 'deceased') {
-                            notes.push(`Bulan kelahiran ${member.name} (${formatMalayDate(member.birthDate, false)}).`);
-                        } else {
-                            notes.push(`Ulang tahun kelahiran pada bulan ini (${formatMalayDate(member.birthDate, false)})${ageNow !== null ? ` — ke-${ageNow} tahun` : ''}.`);
-                        }
-                    }
-                }
-            }
-
-            (member.spouses || []).forEach(spId => {
-                const sp = getMember(spId);
-                const rec = (member.marriages && member.marriages[spId]) || (sp && sp.marriages && sp.marriages[member.id]) || {};
-                if (rec.marriageDate && !rec.divorceDate) {
-                    const mParts = String(rec.marriageDate).split('-');
-                    if (mParts.length === 3) {
-                        const mMonth = parseInt(mParts[1], 10);
-                        const mYear = parseInt(mParts[0], 10);
-                        if (mMonth === currentMonth) {
-                            const annivYears = !Number.isNaN(mYear) ? Math.max(0, currentYear - mYear) : null;
-                            notes.push(`Ulang tahun perkahwinan bersama ${sp ? sp.name : 'pasangan'} pada bulan ini (${formatMalayDate(rec.marriageDate, false)})${annivYears !== null ? ` — ke-${annivYears} tahun` : ''}.`);
-                        }
-                    }
-                }
-            });
-
-            return notes;
-        }
-
         function exportFamilySummaryTxt() {
             if (members.length === 0) {
                 showToast('Tiada data salasilah untuk dieksport.');
                 return;
             }
-            const blob = new Blob([buildFamilySummaryText()], { type: 'text/plain;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `ringkasan-salasilah-warisankita-${new Date().toISOString().slice(0, 10)}.txt`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast('Ringkasan teks salasilah berjaya dimuat turun.');
+            downloadTextFile(
+                `ringkasan-salasilah-warisankita-${new Date().toISOString().slice(0, 10)}.txt`,
+                buildFamilySummaryText(),
+                'Ringkasan teks salasilah berjaya dimuat turun.'
+            );
         }
 
         function printFamilySummary() {
@@ -3542,7 +3752,7 @@
                 const style = getGenderStyle(relM.gender);
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = 'w-full p-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200/80 flex items-center justify-between gap-2 text-left transition-colors';
+                btn.className = 'w-full p-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200/80 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer';
                 btn.innerHTML = `
                     <div class="flex items-center gap-2.5 min-w-0">
                         <div class="w-8 h-8 rounded-lg ${style.bg} ${style.text} border ${style.border} font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden">
@@ -3596,7 +3806,7 @@
                 startY = e.clientY;
                 startCamX = camera.x;
                 startCamY = camera.y;
-                viewport.setPointerCapture(e.pointerId);
+                try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
             });
 
             viewport.addEventListener('pointermove', (e) => {
@@ -3668,7 +3878,6 @@
 
             const adoptedSuffix = memberB.isAdopted ? ' [Anak Angkat]' : '';
 
-            // 1. Pasangan langsung / bekas pasangan
             if ((memberA.spouses || []).includes(memberB.id)) {
                 const rec = (memberA.marriages && memberA.marriages[memberB.id]) || (memberB.marriages && memberB.marriages[memberA.id]) || {};
                 return rec.divorceDate
@@ -3693,7 +3902,6 @@
             const spousesOfA = (memberA.spouses || []).map(sid => getMember(sid)).filter(Boolean);
             const childrenOfA = getDirectChildren(memberA);
 
-            // 2. Ibu mertua / Bapa mertua (ibu bapa kepada pasangan A)
             for (const spA of spousesOfA) {
                 const spParents = getDirectParents(spA);
                 if (spParents.some(p => String(p.id) === String(memberB.id))) {
@@ -3702,7 +3910,6 @@
                 }
             }
 
-            // 3. Menantu (pasangan kepada anak A)
             for (const chA of childrenOfA) {
                 if ((chA.spouses || []).map(String).includes(String(memberB.id))) {
                     const childAdoptedTag = chA.isAdopted ? ' (anak angkat)' : '';
@@ -3710,7 +3917,6 @@
                 }
             }
 
-            // 4. Besan (ibu bapa kepada menantu / pasangan anak A)
             for (const chA of childrenOfA) {
                 const chSpouses = (chA.spouses || []).map(sid => getMember(sid)).filter(Boolean);
                 for (const chSp of chSpouses) {
@@ -3721,7 +3927,6 @@
                 }
             }
 
-            // 5. Abang ipar / Kakak ipar (pasangan adik-beradik A atau adik-beradik pasangan A)
             const isSiblingOfMemberA = (cand) => {
                 if (!cand || cand.id === memberA.id) return false;
                 const candParents = getDirectParents(cand);
@@ -3746,7 +3951,6 @@
                 }
             }
 
-            // 6. Adik-beradik langsung (kandung, kembar, seibu/sebapa atau tiri)
             const parentsB = getDirectParents(memberB);
             if (parentsA.length > 0 && parentsB.length > 0 && shareAnyParent(parentsA, parentsB)) {
                 const sameBirthDate = Boolean(memberA.birthDate && memberB.birthDate && String(memberA.birthDate) === String(memberB.birthDate));
@@ -3966,68 +4170,103 @@
             }
 
             const avatarEl = document.getElementById('drawerAvatar');
-            avatarEl.className = `w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-bold shadow-lg border-2 ${style.drawerBorder} shrink-0 overflow-hidden ${style.bg} ${style.text}`;
-            avatarEl.innerHTML = m.photo
-                ? `<img src="${escapeHtml(m.photo)}" alt="${escapeHtml(m.name)}" class="w-full h-full object-cover" />`
-                : escapeHtml(getInitials(m.name));
+            if (avatarEl) {
+                avatarEl.className = `w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-bold shadow-lg border-2 ${style.drawerBorder} shrink-0 overflow-hidden ${style.bg} ${style.text}`;
+                avatarEl.innerHTML = m.photo
+                    ? `<img src="${escapeHtml(m.photo)}" alt="${escapeHtml(m.name)}" class="w-full h-full object-cover" />`
+                    : escapeHtml(getInitials(m.name));
+            }
 
             const drawerGenBadge = document.getElementById('drawerGenBadge');
-            drawerGenBadge.innerHTML = `<span class="inline-block w-2 h-2 rounded-full mr-1 align-middle" style="background-color: ${genTheme.dot};"></span>Generasi ${gen}`;
-            drawerGenBadge.style.backgroundColor = genTheme.badgeBg;
-            drawerGenBadge.style.color = genTheme.badgeText;
-            drawerGenBadge.style.borderColor = genTheme.badgeBorder;
+            if (drawerGenBadge) {
+                drawerGenBadge.innerHTML = `<span class="inline-block w-2 h-2 rounded-full mr-1 align-middle" style="background-color: ${genTheme.dot};"></span>Generasi ${gen}`;
+                drawerGenBadge.style.backgroundColor = genTheme.badgeBg;
+                drawerGenBadge.style.color = genTheme.badgeText;
+                drawerGenBadge.style.borderColor = genTheme.badgeBorder;
+            }
 
             const lifeLabel = getLifeStatusLabel(m);
             const statusBadge = document.getElementById('drawerStatusBadge');
-            statusBadge.textContent = lifeLabel;
-            statusBadge.className = m.status === 'deceased'
-                ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200/25 text-slate-100 border border-slate-300/30'
-                : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200';
+            if (statusBadge) {
+                statusBadge.textContent = lifeLabel;
+                statusBadge.className = m.status === 'deceased'
+                    ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200/25 text-slate-100 border border-slate-300/30'
+                    : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200';
+            }
 
             const maritalBadge = document.getElementById('drawerMaritalBadge');
             const maritalInfoEl = document.getElementById('drawerMaritalInfo');
-            if (m.status === 'deceased') {
-                maritalBadge.classList.add('hidden');
-                maritalInfoEl.textContent = `Tidak berkaitan (${lifeLabel})`;
-                maritalInfoEl.className = 'text-sm font-medium text-slate-400 italic';
-            } else {
-                maritalBadge.classList.remove('hidden');
-                maritalBadge.textContent = m.maritalStatus || 'Bujang';
-                maritalInfoEl.textContent = m.maritalStatus || 'Bujang';
-                maritalInfoEl.className = 'text-sm font-semibold text-slate-800';
+            if (maritalBadge && maritalInfoEl) {
+                if (m.status === 'deceased') {
+                    maritalBadge.classList.add('hidden');
+                    maritalInfoEl.textContent = `Tidak berkaitan (${lifeLabel})`;
+                    maritalInfoEl.className = 'text-sm font-medium text-slate-400 italic';
+                } else {
+                    maritalBadge.classList.remove('hidden');
+                    maritalBadge.textContent = m.maritalStatus || 'Bujang';
+                    maritalInfoEl.textContent = m.maritalStatus || 'Bujang';
+                    maritalInfoEl.className = 'text-sm font-semibold text-slate-800';
+                }
             }
 
             const adoptedBadge = document.getElementById('drawerAdoptedBadge');
-            if (m.isAdopted) {
-                adoptedBadge.classList.remove('hidden');
-                document.getElementById('drawerLineageType').textContent = 'Anak Angkat';
-            } else {
-                adoptedBadge.classList.add('hidden');
-                document.getElementById('drawerLineageType').textContent = 'Anak Kandung';
+            const lineageTypeEl = document.getElementById('drawerLineageType');
+            if (adoptedBadge && lineageTypeEl) {
+                if (m.isAdopted) {
+                    adoptedBadge.classList.remove('hidden');
+                    lineageTypeEl.textContent = 'Anak Angkat';
+                } else {
+                    adoptedBadge.classList.add('hidden');
+                    lineageTypeEl.textContent = 'Anak Kandung';
+                }
             }
 
-            document.getElementById('drawerFullName').textContent = m.name;
-            document.getElementById('drawerTitle').textContent = m.nickname ? `"${m.nickname}"` : (m.occupation || 'Ahli Keluarga');
+            const fullNameEl = document.getElementById('drawerFullName');
+            const titleEl = document.getElementById('drawerTitle');
+            if (fullNameEl) fullNameEl.textContent = m.name;
+            if (titleEl) titleEl.textContent = m.nickname ? `"${m.nickname}"` : (m.occupation || 'Ahli Keluarga');
 
-            const fullBirth = formatMalayDate(m.birthDate, false);
-            const age = calculateExactAge(m.birthDate, m.status === 'deceased' ? m.deathDate : null);
-            document.getElementById('drawerBirthInfo').textContent = fullBirth
-                ? `${fullBirth}${age !== null ? (m.status === 'deceased' ? ` (Usia ${age} tahun ketika meninggal dunia)` : ` (${age} tahun)`) : ''}`
-                : 'Belum direkodkan';
+            const birthInfoEl = document.getElementById('drawerBirthInfo');
+            if (birthInfoEl) {
+                const fullBirth = formatMalayDate(m.birthDate, false);
+                const age = calculateExactAge(m.birthDate, m.status === 'deceased' ? m.deathDate : null);
+                birthInfoEl.textContent = fullBirth
+                    ? `${fullBirth}${age !== null ? (m.status === 'deceased' ? ` (Usia ${age} tahun ketika meninggal dunia)` : ` (${age} tahun)`) : ''}`
+                    : 'Belum direkodkan';
+            }
 
             const deathRow = document.getElementById('drawerDeathRow');
-            if (m.status === 'deceased') {
-                deathRow.classList.remove('hidden');
-                document.getElementById('drawerDeathLabel').textContent = `Status ${lifeLabel} & Tarikh Meninggal Dunia`;
-                const fullDeath = formatMalayDate(m.deathDate, false);
-                document.getElementById('drawerDeathInfo').textContent = fullDeath ? `${lifeLabel} • ${fullDeath}` : `${lifeLabel} (Tarikh tidak direkodkan)`;
-            } else {
-                deathRow.classList.add('hidden');
+            const deathLabel = document.getElementById('drawerDeathLabel');
+            const deathInfo = document.getElementById('drawerDeathInfo');
+            if (deathRow && deathLabel && deathInfo) {
+                if (m.status === 'deceased') {
+                    deathRow.classList.remove('hidden');
+                    deathLabel.textContent = `Status ${lifeLabel} & Tarikh Meninggal Dunia`;
+                    const fullDeath = formatMalayDate(m.deathDate, false);
+                    deathInfo.textContent = fullDeath ? `${lifeLabel} • ${fullDeath}` : `${lifeLabel} (Tarikh tidak direkodkan)`;
+                } else {
+                    deathRow.classList.add('hidden');
+                }
             }
 
-            document.getElementById('drawerBirthPlace').textContent = m.birthPlace || 'Belum direkodkan';
-            document.getElementById('drawerOccupation').textContent = m.occupation || 'Belum direkodkan';
-            document.getElementById('drawerBio').textContent = m.bio || 'Tiada catatan kisah atau kenangan buat masa ini.';
+            const birthPlaceEl = document.getElementById('drawerBirthPlace');
+            const occupationEl = document.getElementById('drawerOccupation');
+            const bioEl = document.getElementById('drawerBio');
+            if (birthPlaceEl) birthPlaceEl.textContent = m.birthPlace || 'Belum direkodkan';
+            if (occupationEl) occupationEl.textContent = m.occupation || 'Belum direkodkan';
+            if (bioEl) bioEl.textContent = m.bio || 'Tiada catatan kisah atau kenangan buat masa ini.';
+
+            const updatedAtEl = document.getElementById('drawerUpdatedAt');
+            if (updatedAtEl) {
+                if (m.updatedAt) {
+                    const dt = new Date(m.updatedAt);
+                    updatedAtEl.textContent = !Number.isNaN(dt.getTime())
+                        ? dt.toLocaleString('ms-MY')
+                        : m.updatedAt;
+                } else {
+                    updatedAtEl.textContent = 'Belum direkodkan';
+                }
+            }
 
             const compEl = document.getElementById('drawerCompletenessInfo');
             if (compEl) {
@@ -4124,7 +4363,7 @@
             const rmBtn = document.createElement('button');
             rmBtn.type = 'button';
             rmBtn.title = 'Buang pasangan ini';
-            rmBtn.className = 'p-2 rounded-xl bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 transition-colors shrink-0';
+            rmBtn.className = 'p-2 rounded-xl bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 transition-colors shrink-0 cursor-pointer';
             rmBtn.innerHTML = '<i data-lucide="x" class="w-3.5 h-3.5"></i>';
             rmBtn.addEventListener('click', (ev) => {
                 ev.preventDefault();
@@ -4157,7 +4396,7 @@
             const alsoParentLabel = document.getElementById('alsoAddOtherParentLabel');
             const secondParentNameLabel = document.getElementById('secondParentNameLabel');
 
-            container.innerHTML = '';
+            if (container) container.innerHTML = '';
 
             if (editSpousesWrapper && editSpousesList) {
                 editSpousesList.innerHTML = '';
@@ -4233,7 +4472,7 @@
                     const existingParents = (targetMember.parents || []).map(pid => getMember(pid)).filter(Boolean);
                     if (existingParents.length === 0) {
                         alsoParentWrapper.classList.remove('hidden');
-                        const firstGender = document.getElementById('inputGender').value;
+                        const firstGender = document.getElementById('inputGender')?.value || 'L';
                         const otherRoleText = firstGender === 'L' ? 'Ibu' : 'Bapa';
                         if (alsoParentLabel) alsoParentLabel.textContent = `Tambah ${otherRoleText} Sekaligus`;
                         if (secondParentNameLabel) secondParentNameLabel.textContent = `Nama ${otherRoleText}`;
@@ -4244,6 +4483,8 @@
                     alsoParentWrapper.classList.add('hidden');
                 }
             }
+
+            if (!wrapper || !container) return;
 
             if (mode === 'add-spouse' && targetMember) {
                 wrapper.classList.remove('hidden');
@@ -4297,8 +4538,10 @@
         }
 
         function openMemberModal(mode, targetId = null) {
+            if (!ensureEditPermission('menambah atau menyunting ahli')) return;
             const modal = document.getElementById('memberModal');
             const form = document.getElementById('memberForm');
+            if (!modal || !form) return;
             form.reset();
 
             document.getElementById('formMode').value = mode;
@@ -4310,8 +4553,8 @@
             const subtitleEl = document.getElementById('modalSubtitle');
 
             if (mode === 'edit' && targetMember) {
-                titleEl.textContent = 'Sunting Maklumat Ahli';
-                subtitleEl.textContent = `Kemaskini rekod bagi ${targetMember.name}`;
+                if (titleEl) titleEl.textContent = 'Sunting Maklumat Ahli';
+                if (subtitleEl) subtitleEl.textContent = `Kemaskini rekod bagi ${targetMember.name}`;
                 document.getElementById('inputName').value = targetMember.name;
                 document.getElementById('inputNickname').value = targetMember.nickname || '';
                 document.getElementById('inputGender').value = targetMember.gender || 'L';
@@ -4336,30 +4579,30 @@
                 document.getElementById('inputBirthCustom').value = '';
 
                 if (mode === 'add-root') {
-                    titleEl.textContent = members.length === 0 ? 'Tambah Ahli Pertama' : 'Tambah Ahli Keluarga Baru';
-                    subtitleEl.textContent = 'Mulakan cabang baharu dalam salasilah keluarga';
+                    if (titleEl) titleEl.textContent = members.length === 0 ? 'Tambah Ahli Pertama' : 'Tambah Ahli Keluarga Baru';
+                    if (subtitleEl) subtitleEl.textContent = 'Mulakan cabang baharu dalam salasilah keluarga';
                     document.getElementById('inputGender').value = 'L';
                     document.getElementById('inputMaritalStatus').value = 'Bujang';
                 } else if (mode === 'add-child' && targetMember) {
-                    titleEl.textContent = 'Tambah Anak';
-                    subtitleEl.textContent = `Anak kepada ${targetMember.name}`;
+                    if (titleEl) titleEl.textContent = 'Tambah Anak';
+                    if (subtitleEl) subtitleEl.textContent = `Anak kepada ${targetMember.name}`;
                     document.getElementById('inputGender').value = 'L';
                     document.getElementById('inputMaritalStatus').value = 'Bujang';
                 } else if (mode === 'add-spouse' && targetMember) {
-                    titleEl.textContent = 'Tambah Pasangan';
-                    subtitleEl.textContent = `Pasangan kepada ${targetMember.name}`;
+                    if (titleEl) titleEl.textContent = 'Tambah Pasangan';
+                    if (subtitleEl) subtitleEl.textContent = `Pasangan kepada ${targetMember.name}`;
                     const defaultSpouseGender = targetMember.gender === 'L' ? 'P' : 'L';
                     document.getElementById('inputGender').value = defaultSpouseGender;
                     document.getElementById('inputMaritalStatus').value = targetMember.status === 'deceased'
                         ? (defaultSpouseGender === 'P' ? 'Balu' : 'Duda')
                         : 'Berkahwin';
                 } else if (mode === 'add-parent' && targetMember) {
-                    titleEl.textContent = 'Tambah Ibu / Bapa';
+                    if (titleEl) titleEl.textContent = 'Tambah Ibu / Bapa';
                     const existingParents = (targetMember.parents || []).map(pid => getMember(pid)).filter(Boolean);
                     document.getElementById('inputGender').value = existingParents.length === 1
                         ? (existingParents[0].gender === 'L' ? 'P' : 'L')
                         : 'L';
-                    subtitleEl.textContent = `Ibu atau bapa kepada ${targetMember.name}`;
+                    if (subtitleEl) subtitleEl.textContent = `Ibu atau bapa kepada ${targetMember.name}`;
                     document.getElementById('inputMaritalStatus').value = 'Berkahwin';
                 }
             }
@@ -4368,11 +4611,12 @@
             renderMarriageInputsInForm(mode, targetMember);
             updatePhotoPreviewBox();
             modal.classList.remove('hidden');
-            setTimeout(() => document.getElementById('inputName').focus(), 60);
+            setTimeout(() => document.getElementById('inputName')?.focus(), 60);
         }
 
         function closeMemberModal() {
-            document.getElementById('memberModal').classList.add('hidden');
+            const modal = document.getElementById('memberModal');
+            if (modal) modal.classList.add('hidden');
         }
 
         function syncSpousesOnDeath(deceasedMember) {
@@ -4398,22 +4642,23 @@
 
         function handleMemberFormSubmit(e) {
             e.preventDefault();
-            const mode = document.getElementById('formMode').value;
-            const targetId = document.getElementById('formTargetId').value;
+            if (!ensureEditPermission('menyimpan rekod ahli')) return;
+            const mode = document.getElementById('formMode')?.value || 'add-root';
+            const targetId = document.getElementById('formTargetId')?.value || '';
             const targetMember = targetId ? getMember(targetId) : null;
-            const name = document.getElementById('inputName').value.trim();
+            const name = (document.getElementById('inputName')?.value || '').trim();
             if (!name) return;
 
-            const gender = document.getElementById('inputGender').value === 'P' ? 'P' : 'L';
-            const maritalStatus = document.getElementById('inputMaritalStatus').value;
-            const birthDate = document.getElementById('inputBirthDate').value || null;
-            const status = document.getElementById('inputStatus').value === 'deceased' ? 'deceased' : 'alive';
-            const deathDate = status === 'deceased' ? (document.getElementById('inputDeathDate').value || null) : null;
-            const isAdopted = document.getElementById('inputIsAdopted').checked;
+            const gender = document.getElementById('inputGender')?.value === 'P' ? 'P' : 'L';
+            const maritalStatus = document.getElementById('inputMaritalStatus')?.value || 'Bujang';
+            const birthDate = document.getElementById('inputBirthDate')?.value || null;
+            const status = document.getElementById('inputStatus')?.value === 'deceased' ? 'deceased' : 'alive';
+            const deathDate = status === 'deceased' ? (document.getElementById('inputDeathDate')?.value || null) : null;
+            const isAdopted = Boolean(document.getElementById('inputIsAdopted')?.checked);
 
-            const selectedState = document.getElementById('inputBirthState').value;
-            const selectedDistrict = document.getElementById('inputBirthDistrict').value;
-            const customPlace = document.getElementById('inputBirthCustom').value.trim();
+            const selectedState = document.getElementById('inputBirthState')?.value || '';
+            const selectedDistrict = document.getElementById('inputBirthDistrict')?.value || '';
+            const customPlace = (document.getElementById('inputBirthCustom')?.value || '').trim();
 
             let birthState = '', birthDistrict = '', birthPlace = '';
             if (selectedState === OTHER_LOCATION_VALUE) {
@@ -4424,9 +4669,9 @@
                 birthPlace = selectedDistrict ? `${selectedDistrict}, ${selectedState}` : selectedState;
             }
 
-            const occupation = document.getElementById('inputOccupation').value.trim();
-            const photo = document.getElementById('inputPhotoData').value || '';
-            const bio = document.getElementById('inputBio').value.trim();
+            const occupation = (document.getElementById('inputOccupation')?.value || '').trim();
+            const photo = document.getElementById('inputPhotoData')?.value || '';
+            const bio = (document.getElementById('inputBio')?.value || '').trim();
 
             const marriageInputs = {};
             document.querySelectorAll('#marriageEntriesContainer [data-spouse-entry]').forEach(entryEl => {
@@ -4463,7 +4708,7 @@
 
             if (mode === 'edit' && targetMember) {
                 targetMember.name = name;
-                targetMember.nickname = document.getElementById('inputNickname').value.trim();
+                targetMember.nickname = (document.getElementById('inputNickname')?.value || '').trim();
                 targetMember.gender = gender;
                 targetMember.maritalStatus = maritalStatus;
                 targetMember.birthDate = birthDate;
@@ -4551,7 +4796,7 @@
             const newMember = normalizeMemberRecord({
                 id: newId,
                 name,
-                nickname: document.getElementById('inputNickname').value.trim(),
+                nickname: (document.getElementById('inputNickname')?.value || '').trim(),
                 gender,
                 maritalStatus,
                 birthDate,
@@ -4610,7 +4855,7 @@
                     if (!newMember.spouses.includes(firstParent.id)) newMember.spouses.push(firstParent.id);
                     if (!firstParent.spouses.includes(newMember.id)) firstParent.spouses.push(newMember.id);
                 } else if (existingParents.length === 0) {
-                    const alsoAddOther = document.getElementById('inputAlsoAddOtherParent')?.checked;
+                    const alsoAddOther = Boolean(document.getElementById('inputAlsoAddOtherParent')?.checked);
                     const secondName = (document.getElementById('inputSecondParentName')?.value || '').trim();
                     const secondNickname = (document.getElementById('inputSecondParentNickname')?.value || '').trim();
                     if (alsoAddOther && secondName) {
@@ -4656,18 +4901,23 @@
         }
 
         function openConfirmModal(title, message, onConfirm) {
-            document.getElementById('confirmTitle').textContent = title;
-            document.getElementById('confirmMessage').textContent = message;
+            const titleEl = document.getElementById('confirmTitle');
+            const msgEl = document.getElementById('confirmMessage');
+            const modalEl = document.getElementById('confirmModal');
+            if (titleEl) titleEl.textContent = title;
+            if (msgEl) msgEl.textContent = message;
             pendingConfirmCallback = onConfirm;
-            document.getElementById('confirmModal').classList.remove('hidden');
+            if (modalEl) modalEl.classList.remove('hidden');
         }
 
         function closeConfirmModal() {
-            document.getElementById('confirmModal').classList.add('hidden');
+            const modalEl = document.getElementById('confirmModal');
+            if (modalEl) modalEl.classList.add('hidden');
             pendingConfirmCallback = null;
         }
 
         function deleteMemberById(memberId) {
+            if (!ensureEditPermission('memadam rekod ahli')) return;
             const target = getMember(memberId);
             if (!target) return;
             const photoToRemove = target.photo || '';
@@ -4735,6 +4985,7 @@
 
         function handleImportJsonFile(file) {
             if (!file) return;
+            if (!ensureEditPermission('mengimport fail JSON salasilah')) return;
             const reader = new FileReader();
             reader.onload = (ev) => {
                 try {
@@ -4762,6 +5013,7 @@
 
         function handlePhotoUpload(file) {
             if (!file) return;
+            if (!ensureEditPermission('memuat naik gambar profil')) return;
             const reader = new FileReader();
             reader.onload = (ev) => {
                 const img = new Image();
@@ -4780,7 +5032,8 @@
                     canvas.height = h;
                     canvas.getContext('2d').drawImage(img, 0, 0, w, h);
                     const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
-                    document.getElementById('inputPhotoData').value = compressedDataUrl;
+                    const photoInput = document.getElementById('inputPhotoData');
+                    if (photoInput) photoInput.value = compressedDataUrl;
                     updatePhotoPreviewBox();
                     uploadAvatarToSupabaseStorage(compressedDataUrl, file);
                 };
@@ -4825,7 +5078,8 @@
 
                 const publicUrl = publicUrlData && publicUrlData.publicUrl ? publicUrlData.publicUrl : '';
                 if (publicUrl) {
-                    document.getElementById('inputPhotoData').value = publicUrl;
+                    const photoInput = document.getElementById('inputPhotoData');
+                    if (photoInput) photoInput.value = publicUrl;
                     updatePhotoPreviewBox();
                     setCloudStatus('connected', 'Awan Aktif');
                     showToast('Gambar berjaya dimuat naik ke bucket avatars.');
@@ -4895,6 +5149,7 @@
             const input = document.getElementById('searchInput');
             const clearBtn = document.getElementById('clearSearchBtn');
             const resultsBox = document.getElementById('searchResults');
+            if (!input || !clearBtn || !resultsBox) return;
 
             function runSearch() {
                 const q = input.value.trim().toLowerCase();
@@ -4929,7 +5184,7 @@
                     const genTheme = getGenerationTheme(gen);
                     const item = document.createElement('button');
                     item.type = 'button';
-                    item.className = 'w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center justify-between gap-3 transition-colors';
+                    item.className = 'w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center justify-between gap-3 transition-colors cursor-pointer';
                     item.innerHTML = `
                         <div class="flex items-center gap-2.5 min-w-0">
                             <div class="w-8 h-8 rounded-lg ${style.bg} ${style.text} border ${style.border} font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden">
@@ -4985,7 +5240,9 @@
         let toastTimer = null;
         function showToast(message) {
             const box = document.getElementById('toastBox');
-            document.getElementById('toastText').textContent = message;
+            const textEl = document.getElementById('toastText');
+            if (!box || !textEl) return;
+            textEl.textContent = message;
             box.classList.remove('opacity-0', 'translate-y-2');
             box.classList.add('opacity-100', 'translate-y-0');
             if (toastTimer) clearTimeout(toastTimer);
@@ -4996,6 +5253,7 @@
         }
 
         function loadDemoFamilyData() {
+            if (!ensureEditPermission('memuatkan contoh data')) return;
             members = JSON.parse(JSON.stringify(DEFAULT_FAMILY_DATA)).map(normalizeMemberRecord);
             selectedMemberId = null;
             branchFocusRootId = null;
@@ -5009,17 +5267,20 @@
 
         window.addEventListener('DOMContentLoaded', async () => {
             lucide.createIcons();
+            loadAccessControlState();
             populateStateDropdown();
             initSupabaseClient();
+            await initSupabaseGoogleAuthSession();
             loadFromStorage();
             setupCanvasInteractions();
             setupSearchBox();
             renderTree();
+            refreshAccessRoleUI();
 
             if (members.length > 0) fitTreeToScreen(false);
             if (cloudReady && supabaseClient) {
                 await loadFromCloud(false);
-                if (members.length === 0) {
+                if (members.length === 0 && canEditFamilyData()) {
                     members = JSON.parse(JSON.stringify(DEFAULT_FAMILY_DATA)).map(normalizeMemberRecord);
                     repairBidirectionalRelationships();
                     saveToStorage(true);
@@ -5027,18 +5288,29 @@
                 }
                 if (members.length > 0) fitTreeToScreen(false);
             }
+            refreshAccessRoleUI();
+            if (!isAuthenticatedGmailSession()) {
+                openGmailAccessModal();
+            }
             startPeriodicDatabaseSync();
             startRemoteIndexHtmlWatcher();
 
+            const safeOn = (id, eventName, handler) => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener(eventName, handler);
+            };
+
             const dataMenuBtn = document.getElementById('dataMenuBtn');
             const dataDropdown = document.getElementById('dataDropdown');
-            dataMenuBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                dataDropdown.classList.toggle('hidden');
-            });
-            document.addEventListener('click', () => dataDropdown.classList.add('hidden'));
+            if (dataMenuBtn && dataDropdown) {
+                dataMenuBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    dataDropdown.classList.toggle('hidden');
+                });
+                document.addEventListener('click', () => dataDropdown.classList.add('hidden'));
+            }
 
-            document.getElementById('syncCloudBtn').addEventListener('click', async () => {
+            safeOn('syncCloudBtn', 'click', async () => {
                 if (!cloudReady) {
                     showToast('Sambungan awan tidak aktif. Data tersimpan di pelayar.');
                     return;
@@ -5046,12 +5318,12 @@
                 await loadFromCloud(true);
             });
 
-            document.getElementById('testVersionPopupBtn')?.addEventListener('click', () => {
+            safeOn('testVersionPopupBtn', 'click', () => {
                 const modalEl = document.getElementById('versionRefreshModal');
                 if (modalEl) modalEl.classList.remove('hidden');
             });
 
-            document.getElementById('goToGen1Btn')?.addEventListener('click', () => {
+            safeOn('goToGen1Btn', 'click', () => {
                 const gen1Member = members.find(m => (generationMap.get(m.id) || 1) === 1 && layoutPositions.has(m.id));
                 if (!gen1Member) {
                     showToast('Tiada ahli Generasi 1 di atas kanvas.');
@@ -5062,26 +5334,30 @@
             });
 
             const legendPanel = document.getElementById('legendPanel');
-            document.getElementById('toggleLegendBtn').addEventListener('click', () => legendPanel.classList.toggle('hidden'));
-            document.getElementById('closeLegendBtn').addEventListener('click', () => legendPanel.classList.add('hidden'));
+            safeOn('toggleLegendBtn', 'click', () => {
+                if (legendPanel) legendPanel.classList.toggle('hidden');
+            });
+            safeOn('closeLegendBtn', 'click', () => {
+                if (legendPanel) legendPanel.classList.add('hidden');
+            });
 
-            document.getElementById('zoomInBtn').addEventListener('click', () => {
+            safeOn('zoomInBtn', 'click', () => {
                 camera.scale = Math.min(camera.scale * 1.18, 2.2);
                 applyCameraTransform(true);
             });
-            document.getElementById('zoomOutBtn').addEventListener('click', () => {
+            safeOn('zoomOutBtn', 'click', () => {
                 camera.scale = Math.max(camera.scale * 0.84, 0.25);
                 applyCameraTransform(true);
             });
-            document.getElementById('fitScreenBtn').addEventListener('click', () => fitTreeToScreen(true));
-            document.getElementById('expandAllBtn').addEventListener('click', () => {
+            safeOn('fitScreenBtn', 'click', () => fitTreeToScreen(true));
+            safeOn('expandAllBtn', 'click', () => {
                 members.forEach(m => { m.collapsed = false; });
-                saveToStorage(true);
+                if (canEditFamilyData()) saveToStorage(true);
                 renderTree();
                 fitTreeToScreen(true);
                 showToast('Semua cabang keluarga telah dibuka.');
             });
-            document.getElementById('clearHighlightBtn').addEventListener('click', () => {
+            safeOn('clearHighlightBtn', 'click', () => {
                 selectedMemberId = null;
                 branchFocusRootId = null;
                 kinshipPairHighlightIds.clear();
@@ -5101,12 +5377,12 @@
                 renderTree();
             });
 
-            document.getElementById('anniversaryMonthSelect')?.addEventListener('change', (e) => {
+            safeOn('anniversaryMonthSelect', 'change', (e) => {
                 activeAnniversaryMonth = e.target.value || 'all';
                 updateStatisticsAndLegend();
             });
 
-            document.getElementById('btnHighlightKinshipPath')?.addEventListener('click', () => {
+            safeOn('btnHighlightKinshipPath', 'click', () => {
                 const currentSel = selectedMemberId ? getMember(selectedMemberId) : null;
                 const targetSelVal = document.getElementById('drawerKinshipTargetSelect')?.value || '';
                 const otherSel = targetSelVal ? getMember(targetSelVal) : null;
@@ -5120,21 +5396,21 @@
                 showToast(`Menyorot laluan pertalian antara ${currentSel.name} dan ${otherSel.name}.`);
             });
 
-            document.getElementById('btnExportMemberCard')?.addEventListener('click', () => {
+            safeOn('btnExportMemberCard', 'click', () => {
                 const m = selectedMemberId ? getMember(selectedMemberId) : null;
                 if (!m) return;
                 const slug = m.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'profil';
                 downloadTextFile(`profil-${slug}.txt`, buildSingleMemberCardText(m), `Profil ${m.name} berjaya dieksport.`);
             });
 
-            document.getElementById('btnExportBranchSummary')?.addEventListener('click', () => {
+            safeOn('btnExportBranchSummary', 'click', () => {
                 const m = selectedMemberId ? getMember(selectedMemberId) : null;
                 if (!m) return;
                 const slug = m.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cabang';
                 downloadTextFile(`cabang-${slug}.txt`, buildBranchSummaryText(m), `Ringkasan cabang ${m.name} berjaya dieksport.`);
             });
 
-            document.getElementById('btnFocusBranchOnly')?.addEventListener('click', () => {
+            safeOn('btnFocusBranchOnly', 'click', () => {
                 if (!selectedMemberId || !getMember(selectedMemberId)) return;
                 if (branchFocusRootId === selectedMemberId) {
                     branchFocusRootId = null;
@@ -5148,21 +5424,21 @@
                 renderTree();
             });
 
-            document.getElementById('filterGenderSelect')?.addEventListener('change', (e) => {
+            safeOn('filterGenderSelect', 'change', (e) => {
                 activeGenderFilter = e.target.value || 'all';
                 renderTree();
             });
-            document.getElementById('filterMaritalSelect')?.addEventListener('change', (e) => {
+            safeOn('filterMaritalSelect', 'change', (e) => {
                 activeMaritalFilter = e.target.value || 'all';
                 renderTree();
             });
-            document.getElementById('filterStateSelect')?.addEventListener('change', (e) => {
+            safeOn('filterStateSelect', 'change', (e) => {
                 activeStateFilter = e.target.value || 'all';
                 renderTree();
             });
-            document.getElementById('exportPngBtn')?.addEventListener('click', () => exportTreeDiagramImage('png'));
-            document.getElementById('exportSvgBtn')?.addEventListener('click', () => exportTreeDiagramImage('svg'));
-            document.getElementById('drawerKinshipTargetSelect')?.addEventListener('change', (e) => {
+            safeOn('exportPngBtn', 'click', () => exportTreeDiagramImage('png'));
+            safeOn('exportSvgBtn', 'click', () => exportTreeDiagramImage('svg'));
+            safeOn('drawerKinshipTargetSelect', 'change', (e) => {
                 const rEl = document.getElementById('drawerKinshipResult');
                 if (!rEl) return;
                 const currentSel = selectedMemberId ? getMember(selectedMemberId) : null;
@@ -5181,15 +5457,16 @@
                 });
             });
 
-            document.getElementById('exportSummaryTxtBtn')?.addEventListener('click', exportFamilySummaryTxt);
-            document.getElementById('copySummaryClipboardBtn')?.addEventListener('click', copyFamilySummaryToClipboard);
-            document.getElementById('printSummaryBtn')?.addEventListener('click', printFamilySummary);
+            safeOn('exportSummaryTxtBtn', 'click', exportFamilySummaryTxt);
+            safeOn('copySummaryClipboardBtn', 'click', copyFamilySummaryToClipboard);
+            safeOn('printSummaryBtn', 'click', printFamilySummary);
 
-            document.getElementById('emptyAddFirstBtn').addEventListener('click', () => openMemberModal('add-root'));
-            document.getElementById('addRootFounderBtn').addEventListener('click', () => openMemberModal('add-root'));
+            safeOn('emptyAddFirstBtn', 'click', () => openMemberModal('add-root'));
+            safeOn('addRootFounderBtn', 'click', () => openMemberModal('add-root'));
 
-            document.getElementById('emptyLoadDemoBtn').addEventListener('click', () => loadDemoFamilyData());
-            document.getElementById('loadDemoMenuBtn').addEventListener('click', () => {
+            safeOn('emptyLoadDemoBtn', 'click', () => loadDemoFamilyData());
+            safeOn('loadDemoMenuBtn', 'click', () => {
+                if (!ensureEditPermission('memuatkan contoh data')) return;
                 if (members.length > 0) {
                     openConfirmModal('Muatkan Contoh Data?', 'Data semasa di atas kanvas akan digantikan dengan contoh salasilah keluarga.', () => loadDemoFamilyData());
                 } else {
@@ -5197,17 +5474,18 @@
                 }
             });
 
-            document.getElementById('exportJsonBtn').addEventListener('click', exportFamilyJson);
-            document.getElementById('importJsonInput').addEventListener('change', (e) => {
+            safeOn('exportJsonBtn', 'click', exportFamilyJson);
+            safeOn('importJsonInput', 'change', (e) => {
                 if (e.target.files[0]) handleImportJsonFile(e.target.files[0]);
                 e.target.value = '';
             });
-            document.getElementById('emptyImportInput').addEventListener('change', (e) => {
+            safeOn('emptyImportInput', 'change', (e) => {
                 if (e.target.files[0]) handleImportJsonFile(e.target.files[0]);
                 e.target.value = '';
             });
 
-            document.getElementById('clearAllDataBtn').addEventListener('click', () => {
+            safeOn('clearAllDataBtn', 'click', () => {
+                if (!ensureEditPermission('mengosongkan semua data')) return;
                 if (members.length === 0) {
                     showToast('Kanvas sudah kosong.');
                     return;
@@ -5246,21 +5524,21 @@
                 );
             });
 
-            document.getElementById('closeDrawerBtn').addEventListener('click', () => {
+            safeOn('closeDrawerBtn', 'click', () => {
                 selectedMemberId = null;
                 closeProfileDrawer();
                 renderTree();
             });
-            document.getElementById('btnAddChild').addEventListener('click', () => { if (selectedMemberId) openMemberModal('add-child', selectedMemberId); });
-            document.getElementById('btnAddSpouse').addEventListener('click', () => { if (selectedMemberId) openMemberModal('add-spouse', selectedMemberId); });
-            document.getElementById('btnAddParent').addEventListener('click', () => { if (selectedMemberId) openMemberModal('add-parent', selectedMemberId); });
-            document.getElementById('btnEditMember').addEventListener('click', () => { if (selectedMemberId) openMemberModal('edit', selectedMemberId); });
-            document.getElementById('drawerEditMarriageBtn').addEventListener('click', () => { if (selectedMemberId) openMemberModal('edit', selectedMemberId); });
-            document.getElementById('btnDeleteMember').addEventListener('click', () => { if (selectedMemberId) deleteMemberById(selectedMemberId); });
+            safeOn('btnAddChild', 'click', () => { if (selectedMemberId) openMemberModal('add-child', selectedMemberId); });
+            safeOn('btnAddSpouse', 'click', () => { if (selectedMemberId) openMemberModal('add-spouse', selectedMemberId); });
+            safeOn('btnAddParent', 'click', () => { if (selectedMemberId) openMemberModal('add-parent', selectedMemberId); });
+            safeOn('btnEditMember', 'click', () => { if (selectedMemberId) openMemberModal('edit', selectedMemberId); });
+            safeOn('drawerEditMarriageBtn', 'click', () => { if (selectedMemberId) openMemberModal('edit', selectedMemberId); });
+            safeOn('btnDeleteMember', 'click', () => { if (selectedMemberId) deleteMemberById(selectedMemberId); });
 
-            document.getElementById('closeModalBtn').addEventListener('click', closeMemberModal);
-            document.getElementById('cancelModalBtn').addEventListener('click', closeMemberModal);
-            document.getElementById('addSpouseSelectRowBtn')?.addEventListener('click', (e) => {
+            safeOn('closeModalBtn', 'click', closeMemberModal);
+            safeOn('cancelModalBtn', 'click', closeMemberModal);
+            safeOn('addSpouseSelectRowBtn', 'click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
                 const listEl = document.getElementById('editSpousesList');
@@ -5270,13 +5548,13 @@
                 listEl.appendChild(buildSpouseSelectRowElement(targetMember.id, ''));
                 lucide.createIcons();
             });
-            document.getElementById('memberForm').addEventListener('submit', handleMemberFormSubmit);
-            document.getElementById('inputGender').addEventListener('change', () => {
+            safeOn('memberForm', 'submit', handleMemberFormSubmit);
+            safeOn('inputGender', 'change', () => {
                 syncDeceasedFormLabels();
                 updatePhotoPreviewBox();
                 const alsoCb = document.getElementById('inputAlsoAddOtherParent');
                 if (alsoCb) {
-                    const firstGender = document.getElementById('inputGender').value;
+                    const firstGender = document.getElementById('inputGender')?.value || 'L';
                     const otherRoleText = firstGender === 'L' ? 'Ibu' : 'Bapa';
                     const lbl = document.getElementById('alsoAddOtherParentLabel');
                     const nLbl = document.getElementById('secondParentNameLabel');
@@ -5284,7 +5562,7 @@
                     if (nLbl) nLbl.textContent = `Nama ${otherRoleText}`;
                 }
             });
-            document.getElementById('inputAlsoAddOtherParent')?.addEventListener('change', (e) => {
+            safeOn('inputAlsoAddOtherParent', 'change', (e) => {
                 const fields = document.getElementById('secondParentFields');
                 if (fields) {
                     fields.classList.toggle('hidden', !e.target.checked);
@@ -5293,31 +5571,33 @@
                     }
                 }
             });
-            document.getElementById('inputStatus').addEventListener('change', syncDeceasedFormLabels);
-            document.getElementById('inputName').addEventListener('input', updatePhotoPreviewBox);
-            document.getElementById('inputPhotoFile').addEventListener('change', (e) => {
+            safeOn('inputStatus', 'change', syncDeceasedFormLabels);
+            safeOn('inputName', 'input', updatePhotoPreviewBox);
+            safeOn('inputPhotoFile', 'change', (e) => {
                 if (e.target.files[0]) handlePhotoUpload(e.target.files[0]);
                 e.target.value = '';
             });
 
-            document.getElementById('inputBirthState').addEventListener('change', () => handleStateSelectionChange(''));
+            safeOn('inputBirthState', 'change', () => handleStateSelectionChange(''));
 
-            document.getElementById('removePhotoBtn').addEventListener('click', async () => {
-                const currentPhoto = document.getElementById('inputPhotoData').value;
-                const editingId = document.getElementById('formTargetId').value;
+            safeOn('removePhotoBtn', 'click', async () => {
+                if (!ensureEditPermission('membuang gambar profil')) return;
+                const currentPhoto = document.getElementById('inputPhotoData')?.value || '';
+                const editingId = document.getElementById('formTargetId')?.value || '';
                 const editingMember = editingId ? getMember(editingId) : null;
                 const isReferencedElsewhere = currentPhoto && members.some(
                     m => m.id !== (editingMember ? editingMember.id : '') && m.photo === currentPhoto
                 );
-                document.getElementById('inputPhotoData').value = '';
+                const photoInput = document.getElementById('inputPhotoData');
+                if (photoInput) photoInput.value = '';
                 updatePhotoPreviewBox();
                 if (currentPhoto && !isReferencedElsewhere) {
                     await deleteAvatarsFromSupabaseStorage([currentPhoto]);
                 }
             });
 
-            document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirmModal);
-            document.getElementById('confirmProceedBtn').addEventListener('click', () => {
+            safeOn('confirmCancelBtn', 'click', closeConfirmModal);
+            safeOn('confirmProceedBtn', 'click', () => {
                 const fn = pendingConfirmCallback;
                 closeConfirmModal();
                 if (typeof fn === 'function') fn();
@@ -5336,23 +5616,84 @@
                 }
             };
 
-            document.getElementById('closeVersionRefreshBtn')?.addEventListener('click', () => closeVersionModal(true));
-            document.getElementById('dismissVersionRefreshBtn')?.addEventListener('click', () => closeVersionModal(true));
-            document.getElementById('reloadNowVersionRefreshBtn')?.addEventListener('click', () => {
+            safeOn('closeVersionRefreshBtn', 'click', () => closeVersionModal(true));
+            safeOn('dismissVersionRefreshBtn', 'click', () => closeVersionModal(true));
+            safeOn('reloadNowVersionRefreshBtn', 'click', () => {
                 closeVersionModal(true);
                 window.location.reload();
             });
 
             try {
                 if (!localStorage.getItem(VERSION_POPUP_SEEN_KEY) && versionModal) {
-                    versionModal.classList.remove('hidden');
+                    localStorage.setItem(VERSION_POPUP_SEEN_KEY, '1');
                 }
             } catch (err) {
-                if (versionModal) versionModal.classList.remove('hidden');
+                // Abaikan ralat akses localStorage
             }
+
+            safeOn('gmailAccessBtn', 'click', openGmailAccessModal);
+            safeOn('openGmailPopupBtn', 'click', openGmailAccessModal);
+            safeOn('closeGmailAccessBtn', 'click', closeGmailAccessModal);
+            safeOn('doneGmailAccessBtn', 'click', closeGmailAccessModal);
+
+            safeOn('gmailSignInBtn', 'click', async () => {
+                const inputEl = document.getElementById('gmailLoginInput');
+                const rawEmail = normalizeGmailAddress(inputEl ? inputEl.value : '');
+                await startGoogleOAuthSignIn(isValidGmailFormat(rawEmail) ? rawEmail : '');
+            });
+
+            safeOn('gmailSignOutBtn', 'click', async () => {
+                try {
+                    if (cloudReady && supabaseClient && supabaseClient.auth && typeof supabaseClient.auth.signOut === 'function') {
+                        await supabaseClient.auth.signOut();
+                    }
+                } catch (err) {
+                    console.warn('Gagal log keluar sesi Supabase Auth:', err);
+                }
+                accessState.currentUserEmail = '';
+                accessState.superadminVerified = false;
+                const loginInput = document.getElementById('gmailLoginInput');
+                if (loginInput) loginInput.value = '';
+                saveAccessControlState();
+                refreshAccessRoleUI();
+                showToast('Anda telah log keluar. Akses semasa: View Only.');
+            });
+
+            safeOn('grantMemberRoleBtn', 'click', () => {
+                if (!isSuperadminUser()) {
+                    showToast('Hanya Superadmin boleh memberikan akses Editor atau View Only.');
+                    return;
+                }
+                const targetInput = document.getElementById('grantMemberEmailInput');
+                const roleSelect = document.getElementById('grantMemberRoleSelect');
+                const targetEmail = normalizeGmailAddress(targetInput ? targetInput.value : '');
+                const chosenRole = roleSelect && roleSelect.value === 'editor' ? 'editor' : 'view';
+
+                if (!isValidGmailFormat(targetEmail)) {
+                    showToast('Sila masukkan alamat Gmail ahli yang sah.');
+                    return;
+                }
+                if (targetEmail === normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL)) {
+                    showToast('Alamat aonejai@gmail.com ialah Superadmin utama.');
+                    return;
+                }
+
+                accessState.roleAssignments[targetEmail] = chosenRole;
+                if (targetInput) targetInput.value = '';
+                saveAccessControlState();
+                refreshAccessRoleUI();
+                showToast(`Akses ${getRoleLabel(chosenRole)} diberikan kepada ${targetEmail}.`);
+            });
 
             document.addEventListener('keydown', (e) => {
                 if (e.key !== 'Escape') return;
+                const gmailModalEl = document.getElementById('gmailAccessModal');
+                if (gmailModalEl && !gmailModalEl.classList.contains('hidden')) {
+                    if (isAuthenticatedGmailSession()) {
+                        closeGmailAccessModal();
+                    }
+                    return;
+                }
                 const confirmEl = document.getElementById('confirmModal');
                 if (confirmEl && !confirmEl.classList.contains('hidden')) {
                     closeConfirmModal();
