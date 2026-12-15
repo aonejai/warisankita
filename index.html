@@ -20,7 +20,6 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <script>
-        // Konfigurasi tema Tailwind khusus untuk tipografi dan tona warna WarisanKita
         tailwind.config = {
             theme: {
                 extend: {
@@ -40,7 +39,6 @@
     </script>
 
     <style>
-        /* Corak latar belakang kanvas bertitik halus */
         .bg-heritage-grid {
             background-color: #f7f8f5;
             background-image:
@@ -50,7 +48,6 @@
             background-position: 0 0, 14px 14px;
         }
 
-        /* Gaya kad ahli keluarga dengan tinggi minimum supaya lencana tambahan tidak memotong kandungan */
         .member-card {
             width: 236px;
             min-height: 122px;
@@ -75,7 +72,6 @@
             opacity: 0.32;
         }
 
-        /* Gaya garisan salasilah antara ibu bapa dan anak */
         .tree-link {
             fill: none;
             stroke: #94a3b8;
@@ -100,7 +96,6 @@
             stroke-dasharray: 7 5;
         }
 
-        /* Gaya garisan penghubung antara pasangan */
         .spouse-connector {
             fill: none;
             stroke: #f59e0b;
@@ -113,7 +108,6 @@
             stroke-dasharray: 3 4;
         }
 
-        /* Gaya On-Page Connector untuk hubungan ibu bapa & anak yang berjauhan */
         .page-connector-line {
             fill: none;
             stroke: #d97706;
@@ -138,12 +132,10 @@
             opacity: 0.28;
         }
 
-        /* Animasi lancar ketika kamera bergerak atau zum */
         .camera-smooth {
             transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
         }
 
-        /* Skrolbar halus */
         ::-webkit-scrollbar {
             width: 6px;
             height: 6px;
@@ -181,7 +173,6 @@
             </div>
         </div>
 
-        <!-- Kotak Carian Ahli -->
         <div class="relative flex-1 max-w-md mx-1 sm:mx-4">
             <div class="relative flex items-center">
                 <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none"></i>
@@ -198,7 +189,6 @@
             <div id="searchResults" class="hidden absolute left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-slate-200 max-h-72 overflow-y-auto divide-y divide-slate-100 z-50"></div>
         </div>
 
-        <!-- Statistik Ringkas & Menu Urus Data -->
         <div class="flex items-center gap-2">
             <div class="hidden xl:flex items-center gap-2 mr-1 bg-sage-50 px-3 py-1.5 rounded-xl border border-emerald-900/10 text-xs">
                 <div class="flex items-center gap-1.5 text-emerald-900 font-semibold">
@@ -328,7 +318,6 @@
             </div>
         </div>
 
-        <!-- Kanvas Interaktif Dengan Sokongan Seret & Pinch-To-Zoom -->
         <div id="canvasViewport" class="w-full h-full bg-heritage-grid cursor-grab active:cursor-grabbing relative overflow-hidden touch-none">
             <div id="treeWorld" class="absolute top-0 left-0 origin-top-left will-change-transform">
                 <svg id="connectionsSvg" class="overflow-visible pointer-events-none absolute top-0 left-0"></svg>
@@ -336,8 +325,7 @@
             </div>
         </div>
 
-        <!-- Panel Legenda & Penapis Generasi -->
-        <div id="legendPanel" class="hidden absolute top-4 left-4 z-20 w-64 bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-emerald-950/10 p-4">
+        <div id="legendPanel" class="hidden absolute top-4 left-4 z-20 w-64 max-h-[calc(100vh-7rem)] overflow-y-auto bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-emerald-950/10 p-4">
             <div class="flex items-center justify-between mb-2.5">
                 <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-950 flex items-center gap-1.5">
                     <i data-lucide="layers" class="w-3.5 h-3.5 text-amber-600"></i>
@@ -350,6 +338,14 @@
 
             <div id="generationBadges" class="space-y-1.5 text-xs"></div>
 
+            <div id="monthlyAnniversaryBox" class="hidden mt-3 pt-2.5 border-t border-slate-100 space-y-1.5">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1">
+                    <i data-lucide="cake" class="w-3 h-3 text-amber-600"></i>
+                    <span>Peringatan Bulan Ini</span>
+                </p>
+                <div id="monthlyAnniversaryList" class="space-y-1 text-[11px] text-slate-700 bg-amber-50/80 border border-amber-200/80 rounded-xl p-2"></div>
+            </div>
+
             <div class="mt-3 pt-2.5 border-t border-slate-100">
                 <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Penapis Status Ahli</p>
                 <div id="statusFilterButtons" class="grid grid-cols-2 gap-1.5 text-[11px]">
@@ -357,6 +353,49 @@
                     <button type="button" data-status-filter="alive" class="status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-left transition-colors">Masih Hidup</button>
                     <button type="button" data-status-filter="deceased" class="status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-left transition-colors">Almarhum/ah</button>
                     <button type="button" data-status-filter="adopted" class="status-filter-btn px-2 py-1.5 rounded-lg font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-left transition-colors">Anak Angkat</button>
+                </div>
+            </div>
+
+            <div class="mt-3 pt-2.5 border-t border-slate-100 space-y-2 text-[11px]">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Penapis Jantina, Nikah & Negeri</p>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <select id="filterGenderSelect" class="px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold outline-none focus:border-emerald-600">
+                        <option value="all">Semua Jantina</option>
+                        <option value="L">Lelaki</option>
+                        <option value="P">Perempuan</option>
+                    </select>
+                    <select id="filterMaritalSelect" class="px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold outline-none focus:border-emerald-600">
+                        <option value="all">Semua Nikah</option>
+                        <option value="Bujang">Bujang</option>
+                        <option value="Berkahwin">Berkahwin</option>
+                        <option value="Janda">Janda</option>
+                        <option value="Balu">Balu</option>
+                        <option value="Duda">Duda</option>
+                        <option value="Ibu Tunggal">Ibu Tunggal</option>
+                        <option value="Bapa Tunggal">Bapa Tunggal</option>
+                    </select>
+                </div>
+                <select id="filterStateSelect" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold outline-none focus:border-emerald-600">
+                    <option value="all">Semua Negeri / Asal</option>
+                </select>
+            </div>
+
+            <div id="familyStatsBreakdownBox" class="mt-3 pt-2.5 border-t border-slate-100 space-y-1.5 text-[11px]">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Statistik Ringkas Keluarga</p>
+                <div id="familyStatsBreakdownContent" class="bg-slate-50/90 border border-slate-200/70 rounded-xl p-2.5 space-y-1 text-slate-700"></div>
+            </div>
+
+            <div class="mt-3 pt-2.5 border-t border-slate-100 space-y-1.5">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Arkib Visual Kanvas</p>
+                <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                    <button id="exportPngBtn" type="button" class="px-2 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold flex items-center justify-center gap-1 transition-colors">
+                        <i data-lucide="image" class="w-3.5 h-3.5 text-emerald-700"></i>
+                        <span>Eksport PNG</span>
+                    </button>
+                    <button id="exportSvgBtn" type="button" class="px-2 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold flex items-center justify-center gap-1 transition-colors">
+                        <i data-lucide="file-code-2" class="w-3.5 h-3.5 text-amber-700"></i>
+                        <span>Eksport SVG</span>
+                    </button>
                 </div>
             </div>
 
@@ -394,7 +433,6 @@
             </div>
         </div>
 
-        <!-- Bar Kawalan Zum & Kamera Di Bahagian Bawah -->
         <div class="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 bg-white/95 backdrop-blur-md px-2.5 py-1.5 rounded-2xl shadow-lg border border-emerald-950/10">
             <button id="zoomOutBtn" type="button" title="Zum Keluar" class="p-2 rounded-xl hover:bg-slate-100 text-slate-700 transition-colors">
                 <i data-lucide="zoom-out" class="w-4 h-4"></i>
@@ -422,7 +460,6 @@
             </button>
         </div>
 
-        <!-- Panel Profil Sisi Kanan -->
         <aside id="profileDrawer" class="fixed sm:absolute top-16 sm:top-0 right-0 bottom-0 w-full sm:w-96 bg-white shadow-2xl border-l border-slate-200 z-30 transform translate-x-full transition-transform duration-300 ease-out flex flex-col">
             <div class="bg-gradient-to-br from-emerald-800 via-emerald-900 to-emerald-950 p-6 text-white relative shrink-0">
                 <button id="closeDrawerBtn" type="button" class="absolute top-4 right-4 p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors">
@@ -447,14 +484,21 @@
             </div>
 
             <div class="flex-1 overflow-y-auto p-6 space-y-6">
-                <!-- Peringatan ulang tahun lahir atau perkahwinan pada bulan semasa -->
                 <div id="drawerAnniversaryBanner" class="hidden rounded-2xl p-3.5 bg-amber-50 border border-amber-300/90 text-amber-950 text-xs flex items-start gap-2.5">
                     <i data-lucide="cake" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
                     <div id="drawerAnniversaryText" class="leading-relaxed font-medium"></div>
                 </div>
 
                 <div>
-                    <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">Kembangkan Cabang Keluarga</h3>
+                    <div class="flex items-center justify-between mb-2.5">
+                        <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Kembangkan Cabang Keluarga</h3>
+                        <button id="btnFocusBranchOnly" type="button" class="text-[11px] font-bold text-amber-800 hover:text-amber-950 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2.5 py-0.5 rounded-lg transition-colors">
+                            Sorot Cabang Ini
+                        </button>
+                    </div>
+                    <p id="drawerDescendantSummary" class="text-[11px] text-slate-600 bg-emerald-50/70 border border-emerald-200/70 rounded-xl px-3 py-2 mb-2.5">
+                        Keturunan: 0 anak langsung • 0 keseluruhan
+                    </p>
                     <div class="grid grid-cols-3 gap-2">
                         <button id="btnAddChild" type="button" class="flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold transition-colors">
                             <i data-lucide="baby" class="w-4 h-4 text-emerald-600"></i>
@@ -531,6 +575,16 @@
                             <p id="drawerOccupation" class="text-sm font-semibold text-slate-800">-</p>
                         </div>
                     </div>
+
+                    <div class="flex items-start gap-3">
+                        <div class="p-2 rounded-lg bg-white text-slate-500 shadow-sm">
+                            <i data-lucide="clock-3" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <p class="text-[11px] text-slate-400 font-semibold uppercase">Kemaskini Terakhir</p>
+                            <p id="drawerUpdatedAt" class="text-xs font-semibold text-slate-600">-</p>
+                        </div>
+                    </div>
                 </div>
 
                 <div id="drawerMarriageWrapper" class="hidden">
@@ -542,6 +596,19 @@
                         </button>
                     </div>
                     <div id="drawerMarriageList" class="space-y-2.5"></div>
+                </div>
+
+                <div id="drawerKinshipWrapper" class="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-3.5 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                            <i data-lucide="git-compare" class="w-3.5 h-3.5 text-emerald-700"></i>
+                            <span>Semak Jarak Hubungan</span>
+                        </h3>
+                    </div>
+                    <select id="drawerKinshipTargetSelect" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-emerald-600">
+                        <option value="">-- Pilih ahli lain untuk semak pertalian --</option>
+                    </select>
+                    <p id="drawerKinshipResult" class="text-xs text-slate-600 leading-relaxed pt-0.5">Pilih mana-mana ahli keluarga untuk melihat pertalian salasilah mereka.</p>
                 </div>
 
                 <div>
@@ -671,7 +738,6 @@
                         <div id="marriageEntriesContainer" class="space-y-3"></div>
                     </div>
 
-                    <!-- Dropdown Pilih Bapa & Ibu Daripada Data Sedia Ada -->
                     <div id="editParentsWrapper" class="hidden sm:col-span-2 bg-emerald-50/70 p-4 rounded-2xl border border-emerald-200/90 space-y-3">
                         <div class="flex items-center justify-between gap-2">
                             <div class="flex items-center gap-2">
@@ -696,7 +762,6 @@
                         </div>
                     </div>
 
-                    <!-- Dropdown Pilih Pasangan Daripada Data Sedia Ada -->
                     <div id="editSpousesWrapper" class="hidden sm:col-span-2 bg-amber-50/70 p-4 rounded-2xl border border-amber-200/90 space-y-3">
                         <div class="flex items-center justify-between gap-2">
                             <div class="flex items-center gap-2">
@@ -951,8 +1016,12 @@
 
         let members = [];
         let selectedMemberId = null;
+        let branchFocusRootId = null;
         let activeGenerationFilter = null;
         let activeStatusFilter = 'all';
+        let activeGenderFilter = 'all';
+        let activeMaritalFilter = 'all';
+        let activeStateFilter = 'all';
         let layoutPositions = new Map();
         let generationMap = new Map();
         let camera = { x: 0, y: 0, scale: 1 };
@@ -976,6 +1045,12 @@
         const AUTO_SYNC_INTERVAL_MS = 50000;
         const GITHUB_INDEX_CHECK_INTERVAL_MS = 10000;
         let remainingSyncSeconds = Math.round(AUTO_SYNC_INTERVAL_MS / 1000);
+
+        function getMember(id) {
+            if (id === null || id === undefined) return undefined;
+            const targetId = String(id);
+            return members.find(m => String(m.id) === targetId);
+        }
 
         function formatCurrentClockTime() {
             try {
@@ -1507,7 +1582,8 @@
                 parents,
                 spouses,
                 marriages,
-                collapsed: Boolean(m.collapsed)
+                collapsed: Boolean(m.collapsed),
+                updatedAt: m.updatedAt ? String(m.updatedAt) : null
             };
         }
 
@@ -1655,59 +1731,76 @@
             } catch (err) {
                 console.warn('Gagal membaca localStorage:', err);
             }
-            members = [];
+            members = JSON.parse(JSON.stringify(DEFAULT_FAMILY_DATA)).map(normalizeMemberRecord);
+            repairBidirectionalRelationships();
         }
 
         function populateStateDropdown() {
             const stateSelect = document.getElementById('inputBirthState');
-            if (!stateSelect) return;
-            stateSelect.innerHTML = '<option value="">-- Pilih Negeri --</option>';
-            Object.keys(MALAYSIA_DISTRICTS).forEach(stateName => {
-                const opt = document.createElement('option');
-                opt.value = stateName;
-                opt.textContent = stateName;
-                stateSelect.appendChild(opt);
-            });
-            const otherOpt = document.createElement('option');
-            otherOpt.value = OTHER_LOCATION_VALUE;
-            otherOpt.textContent = 'Lain-lain / Luar Negara';
-            stateSelect.appendChild(otherOpt);
+            const filterStateSelect = document.getElementById('filterStateSelect');
+            if (stateSelect) {
+                stateSelect.innerHTML = '<option value="">-- Pilih Negeri --</option>';
+                Object.keys(MALAYSIA_DISTRICTS).forEach(stateName => {
+                    const opt = document.createElement('option');
+                    opt.value = stateName;
+                    opt.textContent = stateName;
+                    stateSelect.appendChild(opt);
+                });
+                const otherOpt = document.createElement('option');
+                otherOpt.value = OTHER_LOCATION_VALUE;
+                otherOpt.textContent = 'Lain-lain / Luar Negara';
+                stateSelect.appendChild(otherOpt);
+            }
+            if (filterStateSelect) {
+                const prevVal = filterStateSelect.value || 'all';
+                filterStateSelect.innerHTML = '<option value="all">Semua Negeri / Asal</option>';
+                Object.keys(MALAYSIA_DISTRICTS).forEach(stateName => {
+                    const opt = document.createElement('option');
+                    opt.value = stateName;
+                    opt.textContent = stateName;
+                    filterStateSelect.appendChild(opt);
+                });
+                const otherFilterOpt = document.createElement('option');
+                otherFilterOpt.value = OTHER_LOCATION_VALUE;
+                otherFilterOpt.textContent = 'Lain-lain / Luar Negara';
+                filterStateSelect.appendChild(otherFilterOpt);
+                filterStateSelect.value = prevVal;
+            }
         }
 
-        function handleStateSelectionChange(preselectedDistrict = '') {
-            const stateSelect = document.getElementById('inputBirthState');
-            const districtSelect = document.getElementById('inputBirthDistrict');
+        function handleStateSelectionChange(preferredDistrict = '') {
+            const stateEl = document.getElementById('inputBirthState');
+            const districtEl = document.getElementById('inputBirthDistrict');
             const customWrapper = document.getElementById('customBirthPlaceWrapper');
-            const customInput = document.getElementById('inputBirthCustom');
-            if (!stateSelect || !districtSelect || !customWrapper) return;
+            if (!stateEl || !districtEl) return;
 
-            const selectedState = stateSelect.value;
-            districtSelect.innerHTML = '<option value="">-- Pilih Daerah --</option>';
+            const chosenState = stateEl.value;
+            districtEl.innerHTML = '<option value="">-- Pilih Daerah --</option>';
 
-            if (selectedState === OTHER_LOCATION_VALUE) {
-                districtSelect.disabled = true;
-                customWrapper.classList.remove('hidden');
-                if (customInput && !customInput.value && preselectedDistrict) {
-                    customInput.value = preselectedDistrict;
-                }
-            } else if (selectedState && MALAYSIA_DISTRICTS[selectedState]) {
-                customWrapper.classList.add('hidden');
-                if (customInput) customInput.value = '';
-                districtSelect.disabled = false;
-                MALAYSIA_DISTRICTS[selectedState].forEach(d => {
-                    const opt = document.createElement('option');
-                    opt.value = d;
-                    opt.textContent = d;
-                    if (preselectedDistrict && preselectedDistrict.toLowerCase() === d.toLowerCase()) {
-                        opt.selected = true;
-                    }
-                    districtSelect.appendChild(opt);
-                });
-            } else {
-                districtSelect.disabled = true;
-                customWrapper.classList.add('hidden');
-                if (customInput) customInput.value = '';
+            if (!chosenState) {
+                districtEl.disabled = true;
+                if (customWrapper) customWrapper.classList.add('hidden');
+                return;
             }
+
+            if (chosenState === OTHER_LOCATION_VALUE) {
+                districtEl.disabled = true;
+                if (customWrapper) customWrapper.classList.remove('hidden');
+                return;
+            }
+
+            if (customWrapper) customWrapper.classList.add('hidden');
+            const districts = MALAYSIA_DISTRICTS[chosenState] || [];
+            districtEl.disabled = false;
+            districts.forEach(dName => {
+                const opt = document.createElement('option');
+                opt.value = dName;
+                opt.textContent = dName;
+                if (preferredDistrict && preferredDistrict === dName) {
+                    opt.selected = true;
+                }
+                districtEl.appendChild(opt);
+            });
         }
 
         function resolveMemberBirthLocation(member) {
@@ -1740,12 +1833,6 @@
                 return { state: directState, district: '', custom: '' };
             }
             return { state: OTHER_LOCATION_VALUE, district: '', custom: rawPlace };
-        }
-
-        function getMember(id) {
-            if (id === null || id === undefined) return undefined;
-            const targetId = String(id);
-            return members.find(m => String(m.id) === targetId);
         }
 
         function getInitials(name) {
@@ -1785,7 +1872,6 @@
             return member.status === 'deceased' ? getDeceasedHonorific(member.gender) : 'Masih Hidup';
         }
 
-        // Menyelaraskan label status meninggal dunia, tarikh wafat, dan medan status perkahwinan dalam borang
         function syncDeceasedFormLabels() {
             const genderEl = document.getElementById('inputGender');
             const statusEl = document.getElementById('inputStatus');
@@ -1857,21 +1943,6 @@
             return age >= 0 ? age : 0;
         }
 
-        function calculateDurationYears(startDateStr, endDateStr = null) {
-            if (!startDateStr) return null;
-            const sDate = new Date(startDateStr + 'T00:00:00');
-            if (isNaN(sDate.getTime())) return null;
-            const eDate = endDateStr ? new Date(endDateStr + 'T00:00:00') : new Date();
-            if (isNaN(eDate.getTime())) return null;
-            let years = eDate.getFullYear() - sDate.getFullYear();
-            const mDiff = eDate.getMonth() - sDate.getMonth();
-            if (mDiff < 0 || (mDiff === 0 && eDate.getDate() < sDate.getDate())) {
-                years--;
-            }
-            return years >= 0 ? years : 0;
-        }
-
-        // Mengesan jika calon ibu/bapa adalah keturunan kepada ahli sasaran bagi mencegah gelung salasilah
         function isDescendantOfMember(candidateId, ancestorId, visited = new Set()) {
             const candKey = String(candidateId || '').trim();
             const ancKey = String(ancestorId || '').trim();
@@ -1890,7 +1961,34 @@
             return false;
         }
 
-        // Mengesahkan ketepatan urutan tarikh dan hubungan sebelum rekod disimpan
+        function getDescendantCounts(memberId) {
+            const rootKey = String(memberId || '').trim();
+            if (!rootKey || !getMember(rootKey)) {
+                return { direct: 0, total: 0, ids: new Set() };
+            }
+            const directIds = members
+                .filter(ch => (ch.parents || []).map(String).includes(rootKey))
+                .map(ch => String(ch.id));
+
+            const visited = new Set();
+            const queue = [...directIds];
+            while (queue.length > 0) {
+                const currId = queue.shift();
+                if (!currId || currId === rootKey || visited.has(currId)) continue;
+                visited.add(currId);
+                members.forEach(ch => {
+                    if ((ch.parents || []).map(String).includes(currId) && !visited.has(String(ch.id))) {
+                        queue.push(String(ch.id));
+                    }
+                });
+            }
+            return {
+                direct: directIds.length,
+                total: visited.size,
+                ids: visited
+            };
+        }
+
         function validateMemberFormData({
             mode,
             targetMember,
@@ -2335,6 +2433,19 @@
             });
         }
 
+        function getBranchFocusSet() {
+            const branchSet = new Set();
+            if (!branchFocusRootId || !getMember(branchFocusRootId)) return branchSet;
+            const root = getMember(branchFocusRootId);
+            branchSet.add(root.id);
+            (root.spouses || []).forEach(sid => {
+                if (getMember(sid)) branchSet.add(sid);
+            });
+            const desc = getDescendantCounts(root.id);
+            desc.ids.forEach(id => branchSet.add(id));
+            return branchSet;
+        }
+
         function getHighlightedSet() {
             const related = new Set();
             if (!selectedMemberId || !getMember(selectedMemberId)) return related;
@@ -2397,9 +2508,16 @@
                 clearHighlightBtn.classList.remove('flex');
                 return;
             }
+            emptyOverlay.classList.add('hidden');
+
+            const hasBranchFocus = Boolean(branchFocusRootId && getMember(branchFocusRootId));
             const hasFocus = Boolean(selectedMemberId && getMember(selectedMemberId))
+                || hasBranchFocus
                 || activeGenerationFilter !== null
-                || activeStatusFilter !== 'all';
+                || activeStatusFilter !== 'all'
+                || activeGenderFilter !== 'all'
+                || activeMaritalFilter !== 'all'
+                || activeStateFilter !== 'all';
             if (hasFocus) {
                 clearHighlightBtn.classList.remove('hidden');
                 clearHighlightBtn.classList.add('flex');
@@ -2408,7 +2526,7 @@
                 clearHighlightBtn.classList.remove('flex');
             }
 
-            const highlightedSet = getHighlightedSet();
+            const highlightedSet = hasBranchFocus ? getBranchFocusSet() : getHighlightedSet();
             const connectorBadges = [];
             let connectorSeq = 0;
 
@@ -2448,7 +2566,7 @@
                     const divorceDate = mRec.divorceDate || spRec.divorceDate || '';
                     const isDivorced = Boolean(divorceDate);
 
-                    const isPairHighlighted = selectedMemberId && highlightedSet.has(m.id) && highlightedSet.has(spId);
+                    const isPairHighlighted = (selectedMemberId || hasBranchFocus) && highlightedSet.has(m.id) && highlightedSet.has(spId);
                     const isPairDimmed = hasFocus && !isPairHighlighted;
 
                     const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
@@ -2529,7 +2647,7 @@
                 const endY = childPos.y;
                 const parentBottomY = Math.max(...validParents.map(vp => layoutPositions.get(vp.id).y)) + CARD_H;
                 const isPathHighlighted = Boolean(
-                    selectedMemberId &&
+                    (selectedMemberId || hasBranchFocus) &&
                     highlightedSet.has(child.id) &&
                     validParents.some(vp => highlightedSet.has(vp.id))
                 );
@@ -2538,13 +2656,8 @@
                     (child.name && child.name.toLowerCase().includes('amirah')) ||
                     (child.nickname && child.nickname.toLowerCase().includes('amirah'))
                 );
-                const isRosniChild = Boolean(
-                    (child.name && child.name.toLowerCase().includes('rosni')) ||
-                    (child.nickname && child.nickname.toLowerCase().includes('rosni'))
-                );
-                const usePageConnector = isAmirahChild || isRosniChild;
 
-                if (usePageConnector) {
+                if (isAmirahChild) {
                     const label = String.fromCharCode(65 + (connectorSeq % 26)) +
                         (connectorSeq >= 26 ? Math.floor(connectorSeq / 26) : '');
                     connectorSeq++;
@@ -2682,20 +2795,32 @@
                 const style = getGenderStyle(m.gender);
                 const genTheme = getGenerationTheme(gen);
                 const isSelected = selectedMemberId === m.id;
-                const isInLineage = selectedMemberId && highlightedSet.has(m.id) && !isSelected;
+                const isInLineage = (selectedMemberId || hasBranchFocus) && highlightedSet.has(m.id) && !isSelected;
                 const matchesGenFilter = activeGenerationFilter === null || gen === activeGenerationFilter;
                 const matchesStatusFilter = activeStatusFilter === 'all'
                     || (activeStatusFilter === 'alive' && m.status !== 'deceased')
                     || (activeStatusFilter === 'deceased' && m.status === 'deceased')
                     || (activeStatusFilter === 'adopted' && Boolean(m.isAdopted));
+                const matchesGenderFilter = activeGenderFilter === 'all' || m.gender === activeGenderFilter;
+                const matchesMaritalFilter = activeMaritalFilter === 'all'
+                    || (m.status !== 'deceased' && (m.maritalStatus || 'Bujang') === activeMaritalFilter);
+                const resolvedLoc = resolveMemberBirthLocation(m);
+                const matchesStateFilter = activeStateFilter === 'all'
+                    || (activeStateFilter === OTHER_LOCATION_VALUE
+                        ? resolvedLoc.state === OTHER_LOCATION_VALUE
+                        : (resolvedLoc.state === activeStateFilter || (m.birthPlace || '').toLowerCase().includes(activeStateFilter.toLowerCase())));
 
                 let cardClasses = `member-card absolute bg-white rounded-2xl border-2 ${style.cardBorder} shadow-md cursor-pointer flex flex-col justify-between overflow-hidden`;
                 if (isSelected) cardClasses += ' selected-card';
                 else if (isInLineage) cardClasses += ' lineage-card';
 
-                if ((activeGenerationFilter !== null && !matchesGenFilter) || !matchesStatusFilter) {
+                if ((activeGenerationFilter !== null && !matchesGenFilter)
+                    || !matchesStatusFilter
+                    || !matchesGenderFilter
+                    || !matchesMaritalFilter
+                    || !matchesStateFilter) {
                     cardClasses += ' dimmed-card';
-                } else if (selectedMemberId && !highlightedSet.has(m.id)) {
+                } else if ((selectedMemberId || hasBranchFocus) && !highlightedSet.has(m.id)) {
                     cardClasses += ' dimmed-card';
                 }
 
@@ -2823,6 +2948,67 @@
                 adoptedDivider.classList.add('hidden');
             }
 
+            const statsBox = document.getElementById('familyStatsBreakdownContent');
+            if (statsBox) {
+                const maleCount = members.filter(m => m.gender === 'L').length;
+                const femaleCount = members.filter(m => m.gender === 'P').length;
+                const aliveCount = members.filter(m => m.status !== 'deceased').length;
+                const deceasedCount = members.filter(m => m.status === 'deceased').length;
+
+                const stateCounts = new Map();
+                members.forEach(m => {
+                    const loc = resolveMemberBirthLocation(m);
+                    const stateLabel = loc.state && loc.state !== OTHER_LOCATION_VALUE
+                        ? loc.state
+                        : (m.birthPlace ? m.birthPlace : 'Tidak dinyatakan');
+                    stateCounts.set(stateLabel, (stateCounts.get(stateLabel) || 0) + 1);
+                });
+                const topStates = Array.from(stateCounts.entries())
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 3)
+                    .map(([st, cnt]) => `${st} (${cnt})`)
+                    .join(', ');
+
+                statsBox.innerHTML = `
+                    <div>• Jantina: <strong>${maleCount}</strong> Lelaki, <strong>${femaleCount}</strong> Perempuan</div>
+                    <div>• Kehidupan: <strong>${aliveCount}</strong> Hidup, <strong>${deceasedCount}</strong> Almarhum/ah</div>
+                    <div class="truncate" title="${escapeHtml(topStates || 'Tiada rekod')}">• Asal utama: <strong>${escapeHtml(topStates || 'Tiada rekod')}</strong></div>
+                `;
+            }
+
+            const annivBox = document.getElementById('monthlyAnniversaryBox');
+            const annivList = document.getElementById('monthlyAnniversaryList');
+            if (annivBox && annivList) {
+                const allMonthItems = [];
+                members.forEach(m => {
+                    const notes = getCurrentMonthAnniversaryNotes(m);
+                    notes.forEach(n => {
+                        allMonthItems.push({ memberId: m.id, name: m.name, note: n });
+                    });
+                });
+                if (allMonthItems.length > 0) {
+                    annivBox.classList.remove('hidden');
+                    annivList.innerHTML = allMonthItems.slice(0, 5).map(item => `
+                        <button type="button" data-anniv-member="${escapeHtml(item.memberId)}" class="anniv-jump-btn block w-full text-left hover:text-amber-950 font-medium truncate" title="${escapeHtml(item.name + ' — ' + item.note)}">
+                            • <strong>${escapeHtml(item.name)}</strong>: ${escapeHtml(item.note)}
+                        </button>
+                    `).join('');
+                    annivList.querySelectorAll('.anniv-jump-btn').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            const mid = btn.dataset.annivMember;
+                            if (mid && getMember(mid)) {
+                                expandAncestorsOf(mid);
+                                renderTree();
+                                selectMember(mid, true);
+                            }
+                        });
+                    });
+                } else {
+                    annivBox.classList.add('hidden');
+                    annivList.innerHTML = '';
+                }
+            }
+
             const badgesContainer = document.getElementById('generationBadges');
             badgesContainer.innerHTML = '';
 
@@ -2863,7 +3049,6 @@
             });
         }
 
-        // Menyelaraskan gaya butang penapis status pada panel Legenda
         function updateStatusFilterButtonsUI() {
             document.querySelectorAll('.status-filter-btn').forEach(btn => {
                 const key = btn.dataset.statusFilter || 'all';
@@ -2874,7 +3059,6 @@
             });
         }
 
-        // Menjana teks ringkasan salasilah mengikut generasi
         function buildFamilySummaryText() {
             const genMap = computeGenerations();
             const gens = Array.from(new Set(Array.from(genMap.values()))).sort((a, b) => a - b);
@@ -2900,7 +3084,6 @@
             return lines.join('\n');
         }
 
-        // Menyalin ringkasan teks salasilah ke papan klip (clipboard)
         async function copyFamilySummaryToClipboard() {
             if (members.length === 0) {
                 showToast('Tiada data salasilah untuk disalin.');
@@ -2932,7 +3115,6 @@
             }
         }
 
-        // Mencari rekod ahli berpotensi pendua berdasarkan nama penuh yang hampir sama
         function findDuplicateMemberName(candidateName, excludeMemberId = '') {
             const normalized = String(candidateName || '').trim().toLowerCase().replace(/\s+/g, ' ');
             if (!normalized) return null;
@@ -2943,7 +3125,6 @@
             }) || null;
         }
 
-        // Mengumpul maklumat peringatan ulang tahun lahir atau perkahwinan pada bulan semasa
         function getCurrentMonthAnniversaryNotes(member) {
             if (!member) return [];
             const now = new Date();
@@ -2986,7 +3167,6 @@
             return notes;
         }
 
-        // Memuat turun ringkasan teks salasilah ke fail .txt
         function exportFamilySummaryTxt() {
             if (members.length === 0) {
                 showToast('Tiada data salasilah untuk dieksport.');
@@ -3004,7 +3184,6 @@
             showToast('Ringkasan teks salasilah berjaya dimuat turun.');
         }
 
-        // Membuka tetingkap cetak ringkasan salasilah yang kemas
         function printFamilySummary() {
             if (members.length === 0) {
                 showToast('Tiada data salasilah untuk dicetak.');
@@ -3038,10 +3217,12 @@
 
         function applyCameraTransform(smooth = false) {
             const world = document.getElementById('treeWorld');
+            if (!world) return;
             if (smooth) world.classList.add('camera-smooth');
             else world.classList.remove('camera-smooth');
             world.style.transform = `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`;
-            document.getElementById('zoomPercentLabel').textContent = `${Math.round(camera.scale * 100)}%`;
+            const zoomLabel = document.getElementById('zoomPercentLabel');
+            if (zoomLabel) zoomLabel.textContent = `${Math.round(camera.scale * 100)}%`;
         }
 
         function fitTreeToScreen(smooth = true) {
@@ -3051,8 +3232,8 @@
                 return;
             }
             const viewport = document.getElementById('canvasViewport');
-            const vw = viewport.clientWidth;
-            const vh = viewport.clientHeight;
+            if (!viewport) return;
+
             let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
             layoutPositions.forEach(pos => {
                 minX = Math.min(minX, pos.x);
@@ -3060,152 +3241,192 @@
                 maxX = Math.max(maxX, pos.x + CARD_W);
                 maxY = Math.max(maxY, pos.y + CARD_H);
             });
-            const treeW = maxX - minX;
-            const treeH = maxY - minY;
-            const pad = 80;
-            const nextScale = Math.min(Math.max(Math.min((vw - pad * 2) / Math.max(treeW, 1), (vh - pad * 2) / Math.max(treeH, 1)), 0.32), 1.15);
+
+            const contentW = Math.max(100, maxX - minX);
+            const contentH = Math.max(100, maxY - minY);
+            const pad = 64;
+            const availW = Math.max(240, viewport.clientWidth - pad * 2);
+            const availH = Math.max(200, viewport.clientHeight - pad * 2);
+
+            const nextScale = Math.max(0.25, Math.min(1.35, Math.min(availW / contentW, availH / contentH)));
+            const centerX = (minX + maxX) / 2;
+            const centerY = (minY + maxY) / 2;
+
             camera.scale = nextScale;
-            camera.x = (vw - treeW * nextScale) / 2 - minX * nextScale;
-            camera.y = (vh - treeH * nextScale) / 2 - minY * nextScale;
+            camera.x = viewport.clientWidth / 2 - centerX * nextScale;
+            camera.y = viewport.clientHeight / 2 - centerY * nextScale;
             applyCameraTransform(smooth);
         }
 
         function focusCameraOnMember(memberId) {
-            const pos = layoutPositions.get(memberId);
-            if (!pos) return;
+            const pos = layoutPositions.get(String(memberId));
             const viewport = document.getElementById('canvasViewport');
-            const vw = viewport.clientWidth;
-            const vh = viewport.clientHeight;
-            const drawerOffset = vw >= 640 ? 180 : 0;
-            camera.scale = Math.min(Math.max(camera.scale, 0.88), 1.25);
-            camera.x = (vw - drawerOffset) / 2 - (pos.x + CARD_W / 2) * camera.scale;
-            camera.y = vh / 2 - (pos.y + CARD_H / 2) * camera.scale;
+            if (!pos || !viewport) return;
+
+            const drawer = document.getElementById('profileDrawer');
+            const isDrawerOpen = drawer && !drawer.classList.contains('translate-x-full');
+            const drawerWidth = (isDrawerOpen && window.innerWidth >= 640) ? 384 : 0;
+            const visibleW = Math.max(240, viewport.clientWidth - drawerWidth);
+
+            const targetScale = Math.max(camera.scale, 0.92);
+            const cardCenterX = pos.x + CARD_W / 2;
+            const cardCenterY = pos.y + CARD_H / 2;
+
+            camera.scale = targetScale;
+            camera.x = visibleW / 2 - cardCenterX * targetScale;
+            camera.y = viewport.clientHeight / 2 - cardCenterY * targetScale;
             applyCameraTransform(true);
+        }
+
+        function openProfileDrawer() {
+            const drawer = document.getElementById('profileDrawer');
+            if (drawer) drawer.classList.remove('translate-x-full');
+        }
+
+        function closeProfileDrawer() {
+            const drawer = document.getElementById('profileDrawer');
+            if (drawer) drawer.classList.add('translate-x-full');
+        }
+
+        function renderDrawerRelations(m) {
+            const relContainer = document.getElementById('drawerRelations');
+            if (!relContainer) return;
+
+            const items = [];
+            (m.parents || []).forEach(pid => {
+                const p = getMember(pid);
+                if (p) items.push({ member: p, role: p.gender === 'P' ? 'Ibu' : 'Bapa' });
+            });
+            (m.spouses || []).forEach(sid => {
+                const sp = getMember(sid);
+                if (sp) {
+                    const rec = (m.marriages && m.marriages[sid]) || (sp.marriages && sp.marriages[m.id]) || {};
+                    items.push({ member: sp, role: rec.divorceDate ? 'Bekas Pasangan' : 'Pasangan' });
+                }
+            });
+
+            const mParentSet = new Set((m.parents || []).map(String));
+            const siblings = mParentSet.size > 0
+                ? members
+                    .filter(other => {
+                        if (String(other.id) === String(m.id)) return false;
+                        const otherParents = (other.parents || []).map(String);
+                        return otherParents.some(pid => mParentSet.has(pid));
+                    })
+                    .sort(compareSiblingsOldestToYoungest)
+                : [];
+
+            const classifySiblingRole = (currentMember, siblingMember) => {
+                const sameBirthDate = Boolean(currentMember.birthDate && siblingMember.birthDate && String(currentMember.birthDate) === String(siblingMember.birthDate));
+                if (sameBirthDate) {
+                    return 'Kembar';
+                }
+                const orderDiff = compareSiblingsOldestToYoungest(siblingMember, currentMember);
+                if (orderDiff < 0) {
+                    return siblingMember.gender === 'P' ? 'Kakak' : 'Abang';
+                }
+                if (orderDiff > 0) {
+                    return 'Adik';
+                }
+                return siblingMember.gender === 'P' ? 'Kakak' : 'Abang';
+            };
+
+            siblings.forEach(sib => {
+                const roleLabel = classifySiblingRole(m, sib);
+                items.push({ member: sib, role: sib.isAdopted ? `${roleLabel} (Anak Angkat)` : roleLabel });
+            });
+
+            const children = members
+                .filter(ch => (ch.parents || []).includes(m.id))
+                .sort(compareSiblingsOldestToYoungest);
+            children.forEach(ch => {
+                items.push({ member: ch, role: ch.isAdopted ? 'Anak Angkat' : 'Anak' });
+            });
+
+            if (items.length === 0) {
+                relContainer.innerHTML = `<p class="text-xs text-slate-400 italic">Belum ada hubungan terdekat direkodkan.</p>`;
+                return;
+            }
+
+            relContainer.innerHTML = '';
+            items.forEach(({ member: relM, role }) => {
+                const gen = generationMap.get(relM.id) || 1;
+                const style = getGenderStyle(relM.gender);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'w-full p-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200/80 flex items-center justify-between gap-2 text-left transition-colors';
+                btn.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-8 h-8 rounded-lg ${style.bg} ${style.text} border ${style.border} font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden">
+                            ${relM.photo ? `<img src="${escapeHtml(relM.photo)}" class="w-full h-full object-cover" />` : escapeHtml(getInitials(relM.name))}
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(relM.name)}</p>
+                            <p class="text-[10.5px] text-slate-500">${escapeHtml(role)} • Gen ${gen}</p>
+                        </div>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                `;
+                btn.addEventListener('click', () => {
+                    expandAncestorsOf(relM.id);
+                    renderTree();
+                    selectMember(relM.id, true);
+                });
+                relContainer.appendChild(btn);
+            });
+            lucide.createIcons();
+        }
+
+        function selectMember(memberId, shouldFocusCamera = false) {
+            const m = getMember(memberId);
+            if (!m) return;
+            selectedMemberId = m.id;
+            populateProfileDrawer(m);
+            renderDrawerRelations(m);
+            openProfileDrawer();
+            renderTree();
+            if (shouldFocusCamera) {
+                focusCameraOnMember(m.id);
+            }
         }
 
         function setupCanvasInteractions() {
             const viewport = document.getElementById('canvasViewport');
-            let isDragging = false;
-            let startX = 0, startY = 0, movedDistance = 0;
+            if (!viewport) return;
 
-            let isTouching = false;
-            let isPinching = false;
-            let touchStartX = 0, touchStartY = 0;
-            let pinchStartDistance = 0;
-            let pinchStartScale = 1;
-            let pinchStartCenter = { x: 0, y: 0 };
-            let pinchStartCamera = { x: 0, y: 0 };
+            let isPanning = false;
+            let startX = 0, startY = 0;
+            let startCamX = 0, startCamY = 0;
+            let activePinchDist = null;
 
-            function getTouchDistance(t1, t2) {
-                return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-            }
-
-            function getTouchCenter(t1, t2, rect) {
-                return {
-                    x: ((t1.clientX + t2.clientX) / 2) - rect.left,
-                    y: ((t1.clientY + t2.clientY) / 2) - rect.top
-                };
-            }
-
-            viewport.addEventListener('mousedown', (e) => {
-                if (e.button !== 0 || e.target.closest('.member-card')) return;
-                isDragging = true;
-                movedDistance = 0;
-                startX = e.clientX - camera.x;
-                startY = e.clientY - camera.y;
+            viewport.addEventListener('pointerdown', (e) => {
+                if (e.target.closest('.member-card') || e.target.closest('.collapse-branch-btn') || e.target.closest('.page-connector-badge')) {
+                    return;
+                }
+                isPanning = true;
+                startX = e.clientX;
+                startY = e.clientY;
+                startCamX = camera.x;
+                startCamY = camera.y;
+                viewport.setPointerCapture(e.pointerId);
             });
 
-            window.addEventListener('mousemove', (e) => {
-                if (!isDragging) return;
-                const nextX = e.clientX - startX;
-                const nextY = e.clientY - startY;
-                movedDistance += Math.hypot(nextX - camera.x, nextY - camera.y);
-                camera.x = nextX;
-                camera.y = nextY;
+            viewport.addEventListener('pointermove', (e) => {
+                if (!isPanning) return;
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                camera.x = startCamX + dx;
+                camera.y = startCamY + dy;
                 applyCameraTransform(false);
             });
 
-            window.addEventListener('mouseup', () => { isDragging = false; });
-
-            viewport.addEventListener('touchstart', (e) => {
-                if (e.touches.length === 2) {
-                    e.preventDefault();
-                    isPinching = true;
-                    isTouching = false;
-                    const rect = viewport.getBoundingClientRect();
-                    pinchStartDistance = Math.max(getTouchDistance(e.touches[0], e.touches[1]), 10);
-                    pinchStartScale = camera.scale;
-                    pinchStartCenter = getTouchCenter(e.touches[0], e.touches[1], rect);
-                    pinchStartCamera = { x: camera.x, y: camera.y };
-                } else if (e.touches.length === 1) {
-                    if (e.target.closest('.member-card') || e.target.closest('.collapse-branch-btn')) {
-                        isTouching = false;
-                        return;
-                    }
-                    isPinching = false;
-                    isTouching = true;
-                    movedDistance = 0;
-                    touchStartX = e.touches[0].clientX - camera.x;
-                    touchStartY = e.touches[0].clientY - camera.y;
-                }
-            }, { passive: false });
-
-            viewport.addEventListener('touchmove', (e) => {
-                if (e.touches.length === 2) {
-                    e.preventDefault();
-                    if (!isPinching) {
-                        const rect = viewport.getBoundingClientRect();
-                        isPinching = true;
-                        isTouching = false;
-                        pinchStartDistance = Math.max(getTouchDistance(e.touches[0], e.touches[1]), 10);
-                        pinchStartScale = camera.scale;
-                        pinchStartCenter = getTouchCenter(e.touches[0], e.touches[1], rect);
-                        pinchStartCamera = { x: camera.x, y: camera.y };
-                    }
-                    const rect = viewport.getBoundingClientRect();
-                    const currentDistance = Math.max(getTouchDistance(e.touches[0], e.touches[1]), 10);
-                    const currentCenter = getTouchCenter(e.touches[0], e.touches[1], rect);
-                    const scaleRatio = currentDistance / pinchStartDistance;
-                    const newScale = Math.min(Math.max(pinchStartScale * scaleRatio, 0.25), 2.2);
-
-                    const worldX = (pinchStartCenter.x - pinchStartCamera.x) / pinchStartScale;
-                    const worldY = (pinchStartCenter.y - pinchStartCamera.y) / pinchStartScale;
-                    camera.scale = newScale;
-                    camera.x = currentCenter.x - worldX * newScale;
-                    camera.y = currentCenter.y - worldY * newScale;
-                    movedDistance = 12;
-                    applyCameraTransform(false);
-                } else if (e.touches.length === 1 && isTouching && !isPinching) {
-                    e.preventDefault();
-                    const nextX = e.touches[0].clientX - touchStartX;
-                    const nextY = e.touches[0].clientY - touchStartY;
-                    movedDistance += Math.hypot(nextX - camera.x, nextY - camera.y);
-                    camera.x = nextX;
-                    camera.y = nextY;
-                    applyCameraTransform(false);
-                }
-            }, { passive: false });
-
-            viewport.addEventListener('touchend', (e) => {
-                if (e.touches.length === 1 && isPinching) {
-                    isPinching = false;
-                    isTouching = true;
-                    touchStartX = e.touches[0].clientX - camera.x;
-                    touchStartY = e.touches[0].clientY - camera.y;
-                } else if (e.touches.length === 0) {
-                    isPinching = false;
-                    isTouching = false;
-                }
-            }, { passive: false });
-
-            viewport.addEventListener('click', (e) => {
-                if (movedDistance > 6) return;
-                if (!e.target.closest('.member-card') && selectedMemberId) {
-                    selectedMemberId = null;
-                    closeProfileDrawer();
-                    renderTree();
-                }
-            });
+            const endPan = (e) => {
+                if (!isPanning) return;
+                isPanning = false;
+                try { viewport.releasePointerCapture(e.pointerId); } catch (_) {}
+            };
+            viewport.addEventListener('pointerup', endPan);
+            viewport.addEventListener('pointercancel', endPan);
 
             viewport.addEventListener('wheel', (e) => {
                 e.preventDefault();
@@ -3213,39 +3434,287 @@
                 const mouseX = e.clientX - rect.left;
                 const mouseY = e.clientY - rect.top;
                 const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
-                const newScale = Math.min(Math.max(camera.scale * zoomFactor, 0.25), 2.2);
+                const nextScale = Math.max(0.25, Math.min(2.2, camera.scale * zoomFactor));
                 const worldX = (mouseX - camera.x) / camera.scale;
                 const worldY = (mouseY - camera.y) / camera.scale;
-                camera.scale = newScale;
-                camera.x = mouseX - worldX * newScale;
-                camera.y = mouseY - worldY * newScale;
+                camera.scale = nextScale;
+                camera.x = mouseX - worldX * nextScale;
+                camera.y = mouseY - worldY * nextScale;
                 applyCameraTransform(false);
             }, { passive: false });
+
+            viewport.addEventListener('touchmove', (e) => {
+                if (e.touches && e.touches.length === 2) {
+                    e.preventDefault();
+                    const t0 = e.touches[0];
+                    const t1 = e.touches[1];
+                    const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+                    if (activePinchDist) {
+                        const ratio = dist / activePinchDist;
+                        camera.scale = Math.max(0.25, Math.min(2.2, camera.scale * ratio));
+                        applyCameraTransform(false);
+                    }
+                    activePinchDist = dist;
+                }
+            }, { passive: false });
+
+            viewport.addEventListener('touchend', () => {
+                activePinchDist = null;
+            });
+
+            viewport.addEventListener('click', (e) => {
+                if (e.target.closest('.member-card') || e.target.closest('.collapse-branch-btn') || e.target.closest('.page-connector-badge')) {
+                    return;
+                }
+                if (selectedMemberId) {
+                    selectedMemberId = null;
+                    closeProfileDrawer();
+                    renderTree();
+                }
+            });
         }
 
-        function selectMember(memberId, centerCamera = true) {
-            const m = getMember(memberId);
-            if (!m) return;
-            selectedMemberId = m.id;
-            activeGenerationFilter = null;
-            renderTree();
-            populateProfileDrawer(m);
-            openProfileDrawer();
-            if (centerCamera) focusCameraOnMember(m.id);
+        function describeKinshipBetween(memberA, memberB) {
+            if (!memberA || !memberB) return 'Pilih ahli lain untuk melihat pertalian.';
+            if (memberA.id === memberB.id) return 'Ini ialah individu yang sama sedang dipilih.';
+
+            const adoptedSuffix = memberB.isAdopted ? ' [Anak Angkat]' : '';
+
+            if ((memberA.spouses || []).includes(memberB.id)) {
+                const rec = (memberA.marriages && memberA.marriages[memberB.id]) || (memberB.marriages && memberB.marriages[memberA.id]) || {};
+                return rec.divorceDate
+                    ? `Bekas pasangan kepada ${memberA.name}${adoptedSuffix} (bercerai pada ${formatMalayDate(rec.divorceDate, true)}).`
+                    : `Pasangan sah kepada ${memberA.name}${adoptedSuffix}.`;
+            }
+
+            const getDirectParents = (m) => (m.parents || []).map(pid => getMember(pid)).filter(Boolean);
+            const shareAnyParent = (pList1, pList2) => {
+                const set1 = new Set(pList1.map(p => String(p.id)));
+                return pList2.some(p => set1.has(String(p.id)));
+            };
+
+            const parentsA = getDirectParents(memberA);
+            const isSiblingOfMemberA = (cand) => {
+                if (!cand || cand.id === memberA.id) return false;
+                const candParents = getDirectParents(cand);
+                return parentsA.length > 0 && candParents.length > 0 && shareAnyParent(parentsA, candParents);
+            };
+
+            const spouseOfSiblingA = members.find(cand => {
+                if (!cand || cand.id === memberB.id) return false;
+                return isSiblingOfMemberA(cand) && (cand.spouses || []).includes(memberB.id);
+            });
+            if (spouseOfSiblingA) {
+                const inLawTitle = memberB.gender === 'P' ? 'Kakak ipar' : 'Abang ipar';
+                return `${memberB.name}${adoptedSuffix} ialah ${inLawTitle} kepada ${memberA.name} (pasangan kepada ${spouseOfSiblingA.name}).`;
+            }
+
+            const spousesOfA = (memberA.spouses || []).map(sid => getMember(sid)).filter(Boolean);
+            for (const spA of spousesOfA) {
+                const parentsSpA = getDirectParents(spA);
+                const parentsB = getDirectParents(memberB);
+                if (parentsSpA.length > 0 && parentsB.length > 0 && shareAnyParent(parentsSpA, parentsB) && memberB.id !== spA.id) {
+                    const inLawTitle = memberB.gender === 'P' ? 'Kakak ipar' : 'Abang ipar';
+                    return `${memberB.name}${adoptedSuffix} ialah ${inLawTitle} kepada ${memberA.name} (adik-beradik pasangan ${spA.name}).`;
+                }
+            }
+
+            function getAncestorDepths(rootId) {
+                const map = new Map();
+                const queue = [{ id: rootId, depth: 0 }];
+                map.set(rootId, 0);
+                while (queue.length > 0) {
+                    const { id, depth } = queue.shift();
+                    const obj = getMember(id);
+                    if (!obj) continue;
+                    (obj.parents || []).forEach(pid => {
+                        if (!map.has(pid) && getMember(pid)) {
+                            map.set(pid, depth + 1);
+                            queue.push({ id: pid, depth: depth + 1 });
+                        }
+                    });
+                }
+                return map;
+            }
+
+            const ancA = getAncestorDepths(memberA.id);
+            const ancB = getAncestorDepths(memberB.id);
+
+            if (ancA.has(memberB.id)) {
+                const d = ancA.get(memberB.id);
+                if (d === 1) return `${memberB.name}${adoptedSuffix} ialah Ibu/Bapa kepada ${memberA.name}.`;
+                if (d === 2) return `${memberB.name}${adoptedSuffix} ialah Datuk/Nenek kepada ${memberA.name}.`;
+                if (d === 3) return `${memberB.name}${adoptedSuffix} ialah Moyang kepada ${memberA.name}.`;
+                return `${memberB.name}${adoptedSuffix} ialah leluhur generasi ke-${d} di atas ${memberA.name}.`;
+            }
+
+            if (ancB.has(memberA.id)) {
+                const d = ancB.get(memberA.id);
+                if (d === 1) return `${memberB.name}${adoptedSuffix} ialah Anak${memberB.isAdopted ? ' Angkat' : ''} kepada ${memberA.name}.`;
+                if (d === 2) return `${memberB.name}${adoptedSuffix} ialah Cucu kepada ${memberA.name}.`;
+                if (d === 3) return `${memberB.name}${adoptedSuffix} ialah Cicit kepada ${memberA.name}.`;
+                return `${memberB.name}${adoptedSuffix} ialah keturunan generasi ke-${d} di bawah ${memberA.name}.`;
+            }
+
+            let bestPair = null;
+            ancA.forEach((dA, ancId) => {
+                if (ancB.has(ancId)) {
+                    const dB = ancB.get(ancId);
+                    const total = dA + dB;
+                    if (!bestPair || total < bestPair.total) {
+                        bestPair = { ancId, dA, dB, total };
+                    }
+                }
+            });
+
+            if (!bestPair) {
+                return `Tiada laluan leluhur langsung ditemui antara ${memberA.name} dan ${memberB.name}${adoptedSuffix}.`;
+            }
+
+            const commonAnc = getMember(bestPair.ancId);
+            const ancName = commonAnc ? commonAnc.name : 'leluhur bersama';
+
+            if (bestPair.dA === 1 && bestPair.dB === 1) {
+                return `${memberB.name}${adoptedSuffix} ialah adik-beradik kandung/seibu-sebapa kepada ${memberA.name}.`;
+            }
+            if (bestPair.dA === 1 && bestPair.dB > 1) {
+                return `${memberB.name}${adoptedSuffix} ialah anak saudara / keturunan generasi ke-${bestPair.dB - 1} di bawah adik-beradik ${memberA.name}.`;
+            }
+            if (bestPair.dB === 1 && bestPair.dA > 1) {
+                return `${memberB.name}${adoptedSuffix} ialah bapa/ibu saudara (generasi ke-${bestPair.dA - 1} di atas adik-beradik ${memberA.name}).`;
+            }
+            const cousinDegree = Math.min(bestPair.dA, bestPair.dB) - 1;
+            const removed = Math.abs(bestPair.dA - bestPair.dB);
+            const removedTxt = removed > 0 ? ` (jarak ${removed} generasi)` : '';
+            return `${memberB.name}${adoptedSuffix} ialah sepupu ke-${cousinDegree}${removedTxt} kepada ${memberA.name} (leluhur bersama: ${ancName}).`;
         }
 
-        function openProfileDrawer() {
-            document.getElementById('profileDrawer').classList.remove('translate-x-full');
-        }
+        function exportTreeDiagramImage(format = 'svg') {
+            if (members.length === 0 || layoutPositions.size === 0) {
+                showToast('Tiada pokok salasilah di atas kanvas untuk dieksport.');
+                return;
+            }
 
-        function closeProfileDrawer() {
-            document.getElementById('profileDrawer').classList.add('translate-x-full');
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            layoutPositions.forEach(pos => {
+                minX = Math.min(minX, pos.x);
+                minY = Math.min(minY, pos.y);
+                maxX = Math.max(maxX, pos.x + CARD_W);
+                maxY = Math.max(maxY, pos.y + CARD_H);
+            });
+
+            const pad = 48;
+            const width = Math.max(600, Math.ceil(maxX - minX + pad * 2));
+            const height = Math.max(400, Math.ceil(maxY - minY + pad * 2));
+            const offsetX = pad - minX;
+            const offsetY = pad - minY;
+
+            const svgSourceEl = document.getElementById('connectionsSvg');
+            const clonedSvgInner = svgSourceEl ? svgSourceEl.innerHTML : '';
+
+            let cardsSvgParts = [];
+            layoutPositions.forEach((pos, memberId) => {
+                const m = getMember(memberId);
+                if (!m) return;
+                const gen = generationMap.get(m.id) || 1;
+                const genTheme = getGenerationTheme(gen);
+                const topColor = m.gender === 'P' ? '#f43f5e' : '#0ea5e9';
+                const x = (pos.x + offsetX).toFixed(1);
+                const y = (pos.y + offsetY).toFixed(1);
+                const statusTxt = m.status === 'deceased' ? getDeceasedHonorific(m.gender) : (m.maritalStatus || 'Bujang');
+                const subTxt = m.nickname ? `"${m.nickname}"` : (m.occupation || m.birthPlace || '');
+
+                cardsSvgParts.push(`
+                    <g transform="translate(${x}, ${y})">
+                        <rect width="${CARD_W}" height="${CARD_H}" rx="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" />
+                        <rect width="${CARD_W}" height="6" rx="3" fill="${topColor}" />
+                        <rect x="12" y="16" width="38" height="38" rx="10" fill="${genTheme.pillBg}" />
+                        <text x="31" y="40" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="700" fill="${genTheme.pillText}">${escapeHtml(getInitials(m.name))}</text>
+                        <text x="58" y="28" font-family="Plus Jakarta Sans, sans-serif" font-size="10" font-weight="700" fill="${genTheme.badgeText}">Gen ${gen} • ${escapeHtml(statusTxt)}</text>
+                        <text x="58" y="44" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">${escapeHtml(m.name.slice(0, 24))}</text>
+                        <text x="58" y="60" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="500" fill="#92400e">${escapeHtml(subTxt.slice(0, 26))}</text>
+                        <line x1="12" y1="86" x2="${CARD_W - 12}" y2="86" stroke="#f1f5f9" stroke-width="1.5" />
+                        <text x="14" y="104" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" fill="#475569">${escapeHtml(m.birthDate ? formatMalayDate(m.birthDate, true) : 'Tarikh lahir tiada')}</text>
+                    </g>
+                `);
+            });
+
+            const fullSvg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+    <rect width="100%" height="100%" fill="#f7f8f5" />
+    <g transform="translate(${offsetX.toFixed(1)}, ${offsetY.toFixed(1)})">
+        ${clonedSvgInner}
+    </g>
+    ${cardsSvgParts.join('\n')}
+</svg>`;
+
+            const dateStamp = new Date().toISOString().slice(0, 10);
+
+            if (format === 'svg') {
+                const blob = new Blob([fullSvg], { type: 'image/svg+xml;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `salasilah-warisankita-${dateStamp}.svg`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('Gambar pokok salasilah (SVG) berjaya dimuat turun.');
+                return;
+            }
+
+            const img = new Image();
+            const svgBlob = new Blob([fullSvg], { type: 'image/svg+xml;charset=utf-8' });
+            const svgUrl = URL.createObjectURL(svgBlob);
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#f7f8f5';
+                ctx.fillRect(0, 0, width, height);
+                ctx.drawImage(img, 0, 0);
+                URL.revokeObjectURL(svgUrl);
+                canvas.toBlob((pngBlob) => {
+                    if (!pngBlob) {
+                        showToast('Gagal menjana fail PNG.');
+                        return;
+                    }
+                    const pngUrl = URL.createObjectURL(pngBlob);
+                    const a = document.createElement('a');
+                    a.href = pngUrl;
+                    a.download = `salasilah-warisankita-${dateStamp}.png`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(pngUrl);
+                    showToast('Gambar pokok salasilah (PNG) berjaya dimuat turun.');
+                }, 'image/png');
+            };
+            img.onerror = () => {
+                URL.revokeObjectURL(svgUrl);
+                showToast('Gagal menukar paparan kepada PNG.');
+            };
+            img.src = svgUrl;
         }
 
         function populateProfileDrawer(m) {
             const gen = generationMap.get(m.id) || 1;
             const style = getGenderStyle(m.gender);
             const genTheme = getGenerationTheme(gen);
+
+            const descSummaryEl = document.getElementById('drawerDescendantSummary');
+            if (descSummaryEl) {
+                const counts = getDescendantCounts(m.id);
+                descSummaryEl.textContent = `Keturunan: ${counts.direct} anak langsung • ${counts.total} keseluruhan`;
+            }
+
+            const focusBranchBtn = document.getElementById('btnFocusBranchOnly');
+            if (focusBranchBtn) {
+                const isBranchActive = branchFocusRootId === m.id;
+                focusBranchBtn.textContent = isBranchActive ? 'Batal Sorotan Cabang' : 'Sorot Cabang Ini';
+            }
 
             const avatarEl = document.getElementById('drawerAvatar');
             avatarEl.className = `w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-bold shadow-lg border-2 ${style.drawerBorder} shrink-0 overflow-hidden ${style.bg} ${style.text}`;
@@ -3310,6 +3779,72 @@
             document.getElementById('drawerBirthPlace').textContent = m.birthPlace || 'Belum direkodkan';
             document.getElementById('drawerOccupation').textContent = m.occupation || 'Belum direkodkan';
             document.getElementById('drawerBio').textContent = m.bio || 'Tiada catatan kisah atau kenangan buat masa ini.';
+
+            const updatedAtEl = document.getElementById('drawerUpdatedAt');
+            if (updatedAtEl) {
+                if (m.updatedAt) {
+                    const parsedDate = new Date(m.updatedAt);
+                    updatedAtEl.textContent = !isNaN(parsedDate.getTime())
+                        ? parsedDate.toLocaleString('ms-MY', { dateStyle: 'medium', timeStyle: 'short' })
+                        : m.updatedAt;
+                } else {
+                    updatedAtEl.textContent = 'Belum direkodkan';
+                }
+            }
+
+            const marriageWrapper = document.getElementById('drawerMarriageWrapper');
+            const marriageListEl = document.getElementById('drawerMarriageList');
+            if (marriageWrapper && marriageListEl) {
+                const spouseIds = [...new Set((m.spouses || []).map(String).filter(sid => Boolean(getMember(sid))))];
+                if (spouseIds.length > 0) {
+                    marriageWrapper.classList.remove('hidden');
+                    marriageListEl.innerHTML = spouseIds.map(spId => {
+                        const sp = getMember(spId);
+                        const rec = (m.marriages && m.marriages[spId]) || (sp && sp.marriages && sp.marriages[m.id]) || {};
+                        const jointChildrenCount = members.filter(ch => {
+                            const pSet = new Set((ch.parents || []).map(String));
+                            return pSet.has(String(m.id)) && pSet.has(String(spId));
+                        }).length;
+
+                        let statusText = 'Masih berkahwin';
+                        if (rec.divorceDate) {
+                            statusText = `Bercerai (${formatMalayDate(rec.divorceDate, true)})`;
+                        } else if (m.status === 'deceased' || (sp && sp.status === 'deceased')) {
+                            statusText = 'Berakhir kerana kematian';
+                        }
+
+                        const nikahTxt = rec.marriageDate ? `Nikah: ${formatMalayDate(rec.marriageDate, true)}` : 'Tarikh nikah belum diisi';
+                        return `
+                            <div class="bg-amber-50/70 border border-amber-200/80 rounded-xl p-2.5 text-xs space-y-1">
+                                <div class="font-bold text-emerald-950">${escapeHtml(sp ? sp.name : 'Pasangan')}</div>
+                                <div class="text-[11px] font-semibold text-amber-800">${escapeHtml(statusText)} • ${jointChildrenCount} anak bersama</div>
+                                <div class="text-[10.5px] text-slate-600">${escapeHtml(nikahTxt)}</div>
+                            </div>
+                        `;
+                    }).join('');
+                } else {
+                    marriageWrapper.classList.add('hidden');
+                    marriageListEl.innerHTML = '';
+                }
+            }
+
+            const kinshipSelect = document.getElementById('drawerKinshipTargetSelect');
+            const kinshipResult = document.getElementById('drawerKinshipResult');
+            if (kinshipSelect && kinshipResult) {
+                const prevTarget = kinshipSelect.value;
+                const others = members
+                    .filter(other => String(other.id) !== String(m.id))
+                    .sort(compareSiblingsOldestToYoungest);
+                kinshipSelect.innerHTML = '<option value="">-- Pilih ahli lain untuk semak pertalian --</option>' +
+                    others.map(other => `<option value="${escapeHtml(String(other.id))}">${escapeHtml(other.name)}</option>`).join('');
+                if (prevTarget && prevTarget !== String(m.id) && getMember(prevTarget)) {
+                    kinshipSelect.value = prevTarget;
+                    kinshipResult.textContent = describeKinshipBetween(m, getMember(prevTarget));
+                } else {
+                    kinshipSelect.value = '';
+                    kinshipResult.textContent = 'Pilih mana-mana ahli keluarga untuk melihat pertalian salasilah mereka.';
+                }
+            }
 
             const annivBanner = document.getElementById('drawerAnniversaryBanner');
             const annivText = document.getElementById('drawerAnniversaryText');
@@ -3698,7 +4233,7 @@
                 targetMember.occupation = occupation;
                 targetMember.photo = photo;
                 targetMember.bio = bio;
-
+                targetMember.updatedAt = new Date().toISOString();
                 if (!targetMember.marriages) targetMember.marriages = {};
                 Object.keys(marriageInputs).forEach(spId => {
                     const rec = marriageInputs[spId];
@@ -3789,7 +4324,8 @@
                 parents: [],
                 spouses: [],
                 marriages: {},
-                collapsed: false
+                collapsed: false,
+                updatedAt: new Date().toISOString()
             });
 
             let secondParentMember = null;
@@ -3912,6 +4448,9 @@
                     if (String(selectedMemberId) === idToDelete) {
                         selectedMemberId = null;
                     }
+                    if (String(branchFocusRootId) === idToDelete) {
+                        branchFocusRootId = null;
+                    }
                     closeProfileDrawer();
 
                     try {
@@ -3964,6 +4503,7 @@
                     }
                     members = list.map(normalizeMemberRecord);
                     selectedMemberId = null;
+                    branchFocusRootId = null;
                     activeGenerationFilter = null;
                     closeProfileDrawer();
                     saveToStorage();
@@ -4215,6 +4755,7 @@
         function loadDemoFamilyData() {
             members = JSON.parse(JSON.stringify(DEFAULT_FAMILY_DATA)).map(normalizeMemberRecord);
             selectedMemberId = null;
+            branchFocusRootId = null;
             activeGenerationFilter = null;
             closeProfileDrawer();
             saveToStorage(true);
@@ -4233,8 +4774,9 @@
             renderTree();
 
             if (members.length > 0) fitTreeToScreen(false);
-            if (cloudReady && supabaseClient && members.length === 0) {
+            if (cloudReady && supabaseClient) {
                 await loadFromCloud(false);
+                if (members.length > 0) fitTreeToScreen(false);
             }
             startPeriodicDatabaseSync();
             startRemoteIndexHtmlWatcher();
@@ -4292,11 +4834,59 @@
             });
             document.getElementById('clearHighlightBtn').addEventListener('click', () => {
                 selectedMemberId = null;
+                branchFocusRootId = null;
                 activeGenerationFilter = null;
                 activeStatusFilter = 'all';
+                activeGenderFilter = 'all';
+                activeMaritalFilter = 'all';
+                activeStateFilter = 'all';
+                const gSel = document.getElementById('filterGenderSelect');
+                const mSel = document.getElementById('filterMaritalSelect');
+                const sSel = document.getElementById('filterStateSelect');
+                if (gSel) gSel.value = 'all';
+                if (mSel) mSel.value = 'all';
+                if (sSel) sSel.value = 'all';
                 updateStatusFilterButtonsUI();
                 closeProfileDrawer();
                 renderTree();
+            });
+
+            document.getElementById('btnFocusBranchOnly')?.addEventListener('click', () => {
+                if (!selectedMemberId || !getMember(selectedMemberId)) return;
+                if (branchFocusRootId === selectedMemberId) {
+                    branchFocusRootId = null;
+                    showToast('Sorotan cabang dibatalkan.');
+                } else {
+                    branchFocusRootId = selectedMemberId;
+                    const m = getMember(selectedMemberId);
+                    showToast(`Menyorot cabang keturunan ${m ? m.name : ''}.`);
+                }
+                populateProfileDrawer(getMember(selectedMemberId));
+                renderTree();
+            });
+
+            document.getElementById('filterGenderSelect')?.addEventListener('change', (e) => {
+                activeGenderFilter = e.target.value || 'all';
+                renderTree();
+            });
+            document.getElementById('filterMaritalSelect')?.addEventListener('change', (e) => {
+                activeMaritalFilter = e.target.value || 'all';
+                renderTree();
+            });
+            document.getElementById('filterStateSelect')?.addEventListener('change', (e) => {
+                activeStateFilter = e.target.value || 'all';
+                renderTree();
+            });
+            document.getElementById('exportPngBtn')?.addEventListener('click', () => exportTreeDiagramImage('png'));
+            document.getElementById('exportSvgBtn')?.addEventListener('click', () => exportTreeDiagramImage('svg'));
+            document.getElementById('drawerKinshipTargetSelect')?.addEventListener('change', (e) => {
+                const rEl = document.getElementById('drawerKinshipResult');
+                if (!rEl) return;
+                const currentSel = selectedMemberId ? getMember(selectedMemberId) : null;
+                const otherSel = e.target.value ? getMember(e.target.value) : null;
+                rEl.textContent = (currentSel && otherSel)
+                    ? describeKinshipBetween(currentSel, otherSel)
+                    : 'Pilih mana-mana ahli keluarga untuk melihat pertalian salasilah mereka.';
             });
 
             document.querySelectorAll('.status-filter-btn').forEach(btn => {
@@ -4351,6 +4941,7 @@
 
                         members = [];
                         selectedMemberId = null;
+                        branchFocusRootId = null;
                         activeGenerationFilter = null;
                         closeProfileDrawer();
 
@@ -4468,7 +5059,6 @@
                 closeVersionModal(true);
                 window.location.reload();
             });
-            // Popup sengaja tidak ditutup apabila klik pada latar belakang modal supaya kekal (persistent) sehingga ditekan butang tindakan.
 
             try {
                 if (!localStorage.getItem(VERSION_POPUP_SEEN_KEY) && versionModal) {
@@ -4477,6 +5067,30 @@
             } catch (err) {
                 if (versionModal) versionModal.classList.remove('hidden');
             }
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'Escape') return;
+                const confirmEl = document.getElementById('confirmModal');
+                if (confirmEl && !confirmEl.classList.contains('hidden')) {
+                    closeConfirmModal();
+                    return;
+                }
+                const memberModalEl = document.getElementById('memberModal');
+                if (memberModalEl && !memberModalEl.classList.contains('hidden')) {
+                    closeMemberModal();
+                    return;
+                }
+                const versionModalEl = document.getElementById('versionRefreshModal');
+                if (versionModalEl && !versionModalEl.classList.contains('hidden')) {
+                    closeVersionModal(true);
+                    return;
+                }
+                if (selectedMemberId) {
+                    selectedMemberId = null;
+                    closeProfileDrawer();
+                    renderTree();
+                }
+            });
 
             window.addEventListener('resize', () => applyCameraTransform(false));
         });
