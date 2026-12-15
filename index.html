@@ -1103,14 +1103,6 @@
             if (!cloudReady || !supabaseClient) return false;
             repairBidirectionalRelationships();
             const nowIso = new Date().toISOString();
-            const rows = members.map(m => ({
-                id: String(m.id),
-                payload: {
-                    ...normalizeMemberRecord(m),
-                    _schemaVersion: APP_DATA_VERSION
-                },
-                updated_at: nowIso
-            }));
 
             const { data: existingRows, error: fetchExistingErr } = await supabaseClient
                 .from(SUPABASE_TABLE)
@@ -1128,6 +1120,96 @@
                 console.warn('Kesan data versi lebih baharu di awan; muat naik disekat untuk elak menimpa data terkini.');
                 return false;
             }
+
+            // Kesan sama ada lajur id Supabase berjenis bigint (nombor sahaja) atau teks/uuid
+            const isBigIntColumn = (existingRows || []).some(r => r && r.id !== null && r.id !== undefined && /^\d+$/.test(String(r.id))) ||
+                members.some(m => /^\d+$/.test(String(m.id)));
+
+            if (isBigIntColumn) {
+                // Gunakan payload->>'id' sebagai kunci logik apabila lajur id adalah bigint
+                const payloadMap = new Map();
+                members.forEach(m => {
+                    const norm = normalizeMemberRecord(m);
+                    payloadMap.set(String(norm.id), {
+                        ...norm,
+                        _schemaVersion: APP_DATA_VERSION
+                    });
+                });
+
+                const existingByPayloadId = new Map();
+                (existingRows || []).forEach(r => {
+                    const p = r && r.payload && typeof r.payload === 'object' ? r.payload : {};
+                    const logicalId = String(p.id || r.id || '').trim();
+                    if (logicalId) {
+                        existingByPayloadId.set(logicalId, r);
+                    }
+                });
+
+                // Padam baris yang tidak lagi wujud dalam senarai ahli semasa
+                const idsToDelete = [];
+                existingByPayloadId.forEach((rowObj, logicalId) => {
+                    if (!payloadMap.has(logicalId) && rowObj && rowObj.id !== undefined && rowObj.id !== null) {
+                        idsToDelete.push(rowObj.id);
+                    }
+                });
+                if (idsToDelete.length > 0) {
+                    const { error: delErr } = await supabaseClient
+                        .from(SUPABASE_TABLE)
+                        .delete()
+                        .in('id', idsToDelete);
+                    if (delErr) throw delErr;
+                }
+
+                // Kemas kini baris sedia ada atau masukkan baris baharu dengan id bigint unik
+                let maxNumericId = (existingRows || []).reduce((maxVal, r) => {
+                    const num = Number(r && r.id);
+                    return Number.isFinite(num) && num > maxVal ? num : maxVal;
+                }, Date.now());
+
+                for (const [logicalId, normPayload] of payloadMap.entries()) {
+                    const existingRow = existingByPayloadId.get(logicalId);
+                    if (existingRow && existingRow.id !== undefined && existingRow.id !== null) {
+                        const { data: updData, error: updErr } = await supabaseClient
+                            .from(SUPABASE_TABLE)
+                            .update({
+                                payload: normPayload,
+                                updated_at: nowIso
+                            })
+                            .eq('id', existingRow.id)
+                            .select('id');
+                        if (updErr) throw updErr;
+                        if (!Array.isArray(updData) || updData.length === 0) {
+                            throw new Error('Tiada baris dikemas kini di Supabase (semak RLS Policy).');
+                        }
+                    } else {
+                        maxNumericId += 1;
+                        const { data: insData, error: insErr } = await supabaseClient
+                            .from(SUPABASE_TABLE)
+                            .insert({
+                                id: maxNumericId,
+                                payload: normPayload,
+                                updated_at: nowIso
+                            })
+                            .select('id');
+                        if (insErr) throw insErr;
+                        if (!Array.isArray(insData) || insData.length === 0) {
+                            throw new Error('Tiada baris ditambah di Supabase (semak RLS Policy).');
+                        }
+                    }
+                }
+
+                lastSyncedSnapshot = serializeMembersForComparison(members);
+                return true;
+            }
+
+            const rows = members.map(m => ({
+                id: String(m.id),
+                payload: {
+                    ...normalizeMemberRecord(m),
+                    _schemaVersion: APP_DATA_VERSION
+                },
+                updated_at: nowIso
+            }));
 
             const currentIds = new Set(rows.map(r => String(r.id)));
             const staleIds = (existingRows || [])
@@ -1197,11 +1279,19 @@
         async function deleteMemberRowFromCloud(memberId) {
             if (!cloudReady || !supabaseClient || !memberId) return false;
             try {
-                const { error } = await supabaseClient
-                    .from(SUPABASE_TABLE)
-                    .delete()
-                    .eq('id', String(memberId));
-                if (error) throw error;
+                if (/^\d+$/.test(String(memberId))) {
+                    const { error } = await supabaseClient
+                        .from(SUPABASE_TABLE)
+                        .delete()
+                        .eq('id', String(memberId));
+                    if (error) throw error;
+                } else {
+                    const { error } = await supabaseClient
+                        .from(SUPABASE_TABLE)
+                        .delete()
+                        .eq('payload->>id', String(memberId));
+                    if (error) throw error;
+                }
                 return true;
             } catch (err) {
                 console.warn('Gagal memadam baris rekod di Supabase:', err);
