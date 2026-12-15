@@ -108,30 +108,6 @@
             stroke-dasharray: 3 4;
         }
 
-        .page-connector-line {
-            fill: none;
-            stroke: #d97706;
-            stroke-width: 2.2px;
-            transition: stroke 0.2s ease, opacity 0.2s ease;
-        }
-        .page-connector-line.adopted-connector {
-            stroke-dasharray: 6 5;
-            stroke: #0284c7;
-        }
-        .page-connector-line.dimmed {
-            opacity: 0.22;
-        }
-        .page-connector-badge {
-            cursor: pointer;
-            transition: transform 0.18s ease, opacity 0.2s ease;
-        }
-        .page-connector-badge:hover {
-            filter: brightness(0.96);
-        }
-        .page-connector-badge.dimmed {
-            opacity: 0.28;
-        }
-
         .camera-smooth {
             transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
         }
@@ -171,7 +147,7 @@
                     <button id="gmailAccessBtn" type="button" title="Log Masuk Gmail & Pengurusan Peranan Akses" class="inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300/90 transition-colors shrink-0 cursor-pointer">
                         <i data-lucide="shield-check" class="w-3 h-3 text-emerald-700 shrink-0"></i>
                         <span id="currentRoleBadgeText">View Only</span>
-                        <span id="currentGmailBadgeText" class="hidden xl:inline text-[10px] font-normal text-slate-600 truncate max-w-[140px]">• Belum log masuk</span>
+                        <span id="currentGmailBadgeText" class="hidden xl:inline text-[10px] font-normal text-slate-600 truncate max-w-[150px]">• Belum log masuk</span>
                     </button>
                     <button id="openGmailPopupBtn" type="button" title="Buka Popup Log Masuk Gmail" class="inline-flex items-center gap-1 text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-emerald-900 text-white border border-emerald-900/20 shadow-xs transition-colors shrink-0 cursor-pointer">
                         <i data-lucide="mail" class="w-3 h-3 text-amber-300 shrink-0"></i>
@@ -1012,6 +988,7 @@
         const APP_DATA_VERSION = 2;
         const STORAGE_KEY = `warisankita_family_tree_v${APP_DATA_VERSION}`;
         const ACCESS_CONTROL_STORAGE_KEY = `warisankita_gmail_access_v${APP_DATA_VERSION}`;
+        const ROLE_CONFIG_ROW_ID = 'warisankita_role_config_v2';
         const FIXED_SUPERADMIN_EMAIL = 'aonejai@gmail.com';
         const SUPABASE_URL = 'https://tdviutijtxnqhbbbxagx.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_pRPuAZouJr62A-lL-_5wwQ_xJxbrlGX';
@@ -1119,7 +1096,6 @@
         let supabaseClient = null;
         let cloudReady = false;
         let cloudSyncTimer = null;
-        let autoIntervalTimer = null;
         let autoCountdownTimer = null;
         let githubUpdateCheckTimer = null;
         let lastKnownIndexSignature = '';
@@ -1181,12 +1157,12 @@
         }
 
         function resolveOwnerDisplayName(email = '', metaName = '') {
+            const cleanMeta = String(metaName || accessState.currentUserName || '').trim();
+            if (cleanMeta) return cleanMeta;
             const norm = normalizeGmailAddress(email || accessState.currentUserEmail);
             if (norm && accessState.emailOwnerNames && accessState.emailOwnerNames[norm]) {
                 return String(accessState.emailOwnerNames[norm]).trim();
             }
-            const cleanMeta = String(metaName || accessState.currentUserName || '').trim();
-            if (cleanMeta) return cleanMeta;
             return formatNameFromEmailAddress(norm);
         }
 
@@ -1293,6 +1269,72 @@
             }
         }
 
+        async function pushRoleConfigToCloud() {
+            if (!cloudReady || !supabaseClient || !isSuperadminUser()) return false;
+            try {
+                const lockedSuper = normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL);
+                const rolePayload = {
+                    _isRoleConfig: true,
+                    superadminEmail: lockedSuper,
+                    roleAssignments: accessState.roleAssignments || {},
+                    emailOwnerNames: accessState.emailOwnerNames || {},
+                    updatedAt: new Date().toISOString()
+                };
+                const { data: existingRows, error: selErr } = await supabaseClient
+                    .from(SUPABASE_TABLE)
+                    .select('id, payload')
+                    .eq('id', ROLE_CONFIG_ROW_ID);
+                if (selErr) throw selErr;
+
+                if (Array.isArray(existingRows) && existingRows.length > 0) {
+                    const { error: updErr } = await supabaseClient
+                        .from(SUPABASE_TABLE)
+                        .update({ payload: rolePayload, updated_at: rolePayload.updatedAt })
+                        .eq('id', ROLE_CONFIG_ROW_ID);
+                    if (updErr) throw updErr;
+                } else {
+                    const { error: insErr } = await supabaseClient
+                        .from(SUPABASE_TABLE)
+                        .insert({ id: ROLE_CONFIG_ROW_ID, payload: rolePayload, updated_at: rolePayload.updatedAt });
+                    if (insErr) throw insErr;
+                }
+                return true;
+            } catch (err) {
+                console.warn('Gagal menyimpan konfigurasi peranan ke awan:', err);
+                return false;
+            }
+        }
+
+        function applyRoleConfigPayload(payloadObj) {
+            if (!payloadObj || !payloadObj._isRoleConfig) return;
+            const lockedSuper = normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL);
+            if (payloadObj.emailOwnerNames && typeof payloadObj.emailOwnerNames === 'object') {
+                Object.keys(payloadObj.emailOwnerNames).forEach(k => {
+                    const nk = normalizeGmailAddress(k);
+                    const val = String(payloadObj.emailOwnerNames[k] || '').trim();
+                    if (nk && val) {
+                        accessState.emailOwnerNames[nk] = val;
+                    }
+                });
+            }
+            if (payloadObj.roleAssignments && typeof payloadObj.roleAssignments === 'object') {
+                const mergedRoles = { ...(accessState.roleAssignments || {}) };
+                Object.keys(payloadObj.roleAssignments).forEach(k => {
+                    const nk = normalizeGmailAddress(k);
+                    const val = payloadObj.roleAssignments[k];
+                    if (nk && nk !== lockedSuper && (val === 'editor' || val === 'view' || val === 'superadmin')) {
+                        mergedRoles[nk] = val;
+                    }
+                });
+                accessState.roleAssignments = mergedRoles;
+            }
+            if (accessState.currentUserEmail) {
+                accessState.currentUserName = resolveOwnerDisplayName(accessState.currentUserEmail, accessState.currentUserName);
+            }
+            saveAccessControlState();
+            refreshAccessRoleUI();
+        }
+
         function applyAuthenticatedGoogleUser(userObj) {
             const lockedSuper = normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL);
             if (!userObj || !userObj.email) {
@@ -1305,12 +1347,23 @@
             }
             const verifiedEmail = normalizeGmailAddress(userObj.email);
             const meta = (userObj.user_metadata && typeof userObj.user_metadata === 'object') ? userObj.user_metadata : {};
-            const googleFullName = String(meta.full_name || meta.name || meta.given_name || '').trim();
-            if (googleFullName && !accessState.emailOwnerNames[verifiedEmail]) {
+            const identityData = (Array.isArray(userObj.identities) && userObj.identities[0] && userObj.identities[0].identity_data && typeof userObj.identities[0].identity_data === 'object')
+                ? userObj.identities[0].identity_data
+                : {};
+            const googleFullName = String(
+                meta.full_name ||
+                meta.name ||
+                meta.given_name ||
+                identityData.full_name ||
+                identityData.name ||
+                identityData.given_name ||
+                ''
+            ).trim();
+            if (googleFullName) {
                 accessState.emailOwnerNames[verifiedEmail] = googleFullName;
             }
             accessState.currentUserEmail = verifiedEmail;
-            accessState.currentUserName = resolveOwnerDisplayName(verifiedEmail, googleFullName);
+            accessState.currentUserName = googleFullName || resolveOwnerDisplayName(verifiedEmail, '');
             accessState.superadminEmail = lockedSuper;
             accessState.superadminVerified = (verifiedEmail === lockedSuper);
             saveAccessControlState();
@@ -1454,7 +1507,10 @@
                 } else {
                     listEl.innerHTML = entries.map(([addr, assignedRole]) => {
                         const assignedLabel = getRoleLabel(assignedRole);
-                        const ownerDisplay = resolveOwnerDisplayName(addr);
+                        const customOwnerName = accessState.emailOwnerNames && accessState.emailOwnerNames[addr];
+                        const ownerDisplay = customOwnerName
+                            ? String(customOwnerName).trim()
+                            : formatNameFromEmailAddress(addr);
                         const removeBtnHtml = isSuper
                             ? `<button type="button" data-remove-role-email="${escapeHtml(addr)}" class="remove-role-btn text-[10.5px] font-bold text-rose-600 hover:text-rose-800 px-2 py-0.5 rounded-lg hover:bg-rose-50 cursor-pointer">Buang</button>`
                             : '';
@@ -1470,7 +1526,7 @@
                     }).join('');
 
                     listEl.querySelectorAll('.remove-role-btn').forEach(btn => {
-                        btn.addEventListener('click', () => {
+                        btn.addEventListener('click', async () => {
                             if (!isSuperadminUser()) {
                                 showToast('Hanya Superadmin boleh membuang akses Gmail.');
                                 return;
@@ -1479,6 +1535,7 @@
                             if (targetAddr && accessState.roleAssignments[targetAddr]) {
                                 delete accessState.roleAssignments[targetAddr];
                                 saveAccessControlState();
+                                await pushRoleConfigToCloud();
                                 refreshAccessRoleUI();
                                 showToast(`Akses khusus untuk ${targetAddr} telah dibuang (kembali ke View Only).`);
                             }
@@ -1630,6 +1687,7 @@
             }
 
             const hasNewerSchemaRows = (existingRows || []).some(r => {
+                if (r && r.payload && r.payload._isRoleConfig) return false;
                 const ver = Number(r && r.payload && r.payload._schemaVersion ? r.payload._schemaVersion : 1);
                 return ver > APP_DATA_VERSION;
             });
@@ -1640,7 +1698,9 @@
                 return false;
             }
 
-            const isBigIntColumn = (existingRows || []).some(r => r && r.id !== null && r.id !== undefined && /^\d+$/.test(String(r.id))) ||
+            const memberRowsOnly = (existingRows || []).filter(r => !(r && r.payload && r.payload._isRoleConfig));
+
+            const isBigIntColumn = memberRowsOnly.some(r => r && r.id !== null && r.id !== undefined && /^\d+$/.test(String(r.id))) ||
                 members.some(m => /^\d+$/.test(String(m.id)));
 
             if (isBigIntColumn) {
@@ -1654,7 +1714,7 @@
                 });
 
                 const existingByPayloadId = new Map();
-                (existingRows || []).forEach(r => {
+                memberRowsOnly.forEach(r => {
                     const p = r && r.payload && typeof r.payload === 'object' ? r.payload : {};
                     const logicalId = String(p.id || r.id || '').trim();
                     if (logicalId) {
@@ -1676,7 +1736,7 @@
                     if (delErr) throw delErr;
                 }
 
-                let maxNumericId = (existingRows || []).reduce((maxVal, r) => {
+                let maxNumericId = memberRowsOnly.reduce((maxVal, r) => {
                     const num = Number(r && r.id);
                     return Number.isFinite(num) && num > maxVal ? num : maxVal;
                 }, Date.now());
@@ -1729,7 +1789,7 @@
             }));
 
             const currentIds = new Set(rows.map(r => String(r.id)));
-            const staleIds = (existingRows || [])
+            const staleIds = memberRowsOnly
                 .map(r => String(r && r.id ? r.id : ''))
                 .filter(id => id && !currentIds.has(id));
 
@@ -1853,35 +1913,43 @@
                 }
 
                 if (Array.isArray(data) && data.length > 0) {
-                    const loaded = data.map(row => {
-                        const rawPayload = row && row.payload && typeof row.payload === 'object'
-                            ? { ...row.payload }
-                            : {};
-                        if (!rawPayload.id && row && row.id) {
-                            rawPayload.id = String(row.id);
-                        }
-                        return normalizeMemberRecord(rawPayload);
-                    });
-
-                    members = loaded;
-                    repairBidirectionalRelationships();
-                    lastSyncedSnapshot = serializeMembersForComparison(members);
-
-                    try {
-                        localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
-                    } catch (storageErr) {
-                        console.warn('Gagal menyimpan salinan tempatan:', storageErr);
+                    const roleConfigRow = data.find(r => r && r.payload && r.payload._isRoleConfig);
+                    if (roleConfigRow && roleConfigRow.payload) {
+                        applyRoleConfigPayload(roleConfigRow.payload);
                     }
 
-                    renderTree();
-                    if (selectedMemberId) {
-                        const activeMember = getMember(selectedMemberId);
-                        if (activeMember) {
-                            populateProfileDrawer(activeMember);
-                            renderDrawerRelations(activeMember);
-                        } else {
-                            selectedMemberId = null;
-                            closeProfileDrawer();
+                    const memberRows = data.filter(r => !(r && r.payload && r.payload._isRoleConfig));
+                    if (memberRows.length > 0) {
+                        const loaded = memberRows.map(row => {
+                            const rawPayload = row && row.payload && typeof row.payload === 'object'
+                                ? { ...row.payload }
+                                : {};
+                            if (!rawPayload.id && row && row.id) {
+                                rawPayload.id = String(row.id);
+                            }
+                            return normalizeMemberRecord(rawPayload);
+                        });
+
+                        members = loaded;
+                        repairBidirectionalRelationships();
+                        lastSyncedSnapshot = serializeMembersForComparison(members);
+
+                        try {
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+                        } catch (storageErr) {
+                            console.warn('Gagal menyimpan salinan tempatan:', storageErr);
+                        }
+
+                        renderTree();
+                        if (selectedMemberId) {
+                            const activeMember = getMember(selectedMemberId);
+                            if (activeMember) {
+                                populateProfileDrawer(activeMember);
+                                renderDrawerRelations(activeMember);
+                            } else {
+                                selectedMemberId = null;
+                                closeProfileDrawer();
+                            }
                         }
                     }
                 } else if (Array.isArray(data) && data.length === 0 && members.length > 0 && !showFeedback && canEditFamilyData()) {
@@ -1993,9 +2061,6 @@
         }
 
         function startPeriodicDatabaseSync() {
-            if (autoIntervalTimer) {
-                clearInterval(autoIntervalTimer);
-            }
             if (autoCountdownTimer) {
                 clearInterval(autoCountdownTimer);
             }
@@ -3879,7 +3944,7 @@
             let activePinchDist = null;
 
             viewport.addEventListener('pointerdown', (e) => {
-                if (e.target.closest('.member-card') || e.target.closest('.collapse-branch-btn') || e.target.closest('.page-connector-badge')) {
+                if (e.target.closest('.member-card') || e.target.closest('.collapse-branch-btn')) {
                     return;
                 }
                 isPanning = true;
@@ -3942,7 +4007,7 @@
             });
 
             viewport.addEventListener('click', (e) => {
-                if (e.target.closest('.member-card') || e.target.closest('.collapse-branch-btn') || e.target.closest('.page-connector-badge')) {
+                if (e.target.closest('.member-card') || e.target.closest('.collapse-branch-btn')) {
                     return;
                 }
                 if (selectedMemberId) {
@@ -5599,7 +5664,7 @@
                             await pushMembersToCloud();
                         }
 
-                        if (allPhotos.length > 0) await deleteAvatarsFromSupabaseStorage(allPhotos);
+                        if (allPhotos.length > 0) await deleteAvatarsFromSupabaseStorage([allPhotos]);
                         showToast('Semua data dan gambar salasilah telah dikosongkan.');
                     }
                 );
@@ -5749,7 +5814,7 @@
 
             safeOn('gmailSignOutBtn', 'click', performGmailSignOut);
 
-            safeOn('grantMemberRoleBtn', 'click', () => {
+            safeOn('grantMemberRoleBtn', 'click', async () => {
                 if (!isSuperadminUser()) {
                     showToast('Hanya Superadmin boleh menguruskan akses Gmail ahli.');
                     return;
@@ -5769,8 +5834,12 @@
                 }
 
                 accessState.roleAssignments[targetEmail] = chosenRole;
+                if (!accessState.emailOwnerNames[targetEmail]) {
+                    accessState.emailOwnerNames[targetEmail] = formatNameFromEmailAddress(targetEmail);
+                }
                 if (targetInput) targetInput.value = '';
                 saveAccessControlState();
+                await pushRoleConfigToCloud();
                 refreshAccessRoleUI();
                 showToast(`Akses ${getRoleLabel(chosenRole)} diberikan kepada ${targetEmail}.`);
             });
