@@ -243,6 +243,10 @@
                         </span>
                         <span id="autoSyncDropdownTimer" class="font-mono font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200 tabular-nums">50s</span>
                     </div>
+                    <div class="px-4 py-1.5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between text-[10.5px] text-slate-600">
+                        <span>Terakhir berjaya:</span>
+                        <span id="lastSyncTimestampLabel" class="font-mono font-semibold text-emerald-900">Belum disegerak</span>
+                    </div>
                     <button id="addRootFounderBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-slate-700 hover:text-emerald-800">
                         <i data-lucide="user-plus" class="w-4 h-4 text-emerald-600"></i>
                         <span>Tambah Ahli Baru</span>
@@ -250,6 +254,10 @@
                     <button id="syncCloudBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-emerald-800 font-medium">
                         <i data-lucide="cloud-sync" class="w-4 h-4 text-emerald-600"></i>
                         <span>Segerak Data Awan</span>
+                    </button>
+                    <button id="testVersionPopupBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-amber-50 flex items-center gap-2.5 text-slate-700 hover:text-amber-900">
+                        <i data-lucide="bell-ring" class="w-4 h-4 text-amber-600"></i>
+                        <span>Uji Popup Refresh</span>
                     </button>
                     <div class="my-1 border-t border-slate-100"></div>
                     <button id="exportJsonBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-slate-700 hover:text-emerald-800">
@@ -377,6 +385,10 @@
             <button id="fitScreenBtn" type="button" title="Muatkan Seluruh Pokok Ke Skrin" class="px-2.5 py-1.5 rounded-xl hover:bg-emerald-50 text-emerald-900 text-xs font-semibold flex items-center gap-1.5 transition-colors">
                 <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-emerald-700"></i>
                 <span class="hidden sm:inline">Muatkan Skrin</span>
+            </button>
+            <button id="goToGen1Btn" type="button" title="Fokus Ke Generasi 1" class="px-2.5 py-1.5 rounded-xl hover:bg-emerald-50 text-emerald-900 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                <i data-lucide="crown" class="w-3.5 h-3.5 text-emerald-700"></i>
+                <span class="hidden md:inline">Gen 1</span>
             </button>
             <button id="expandAllBtn" type="button" title="Buka Semua Cabang Keluarga" class="px-2.5 py-1.5 rounded-xl hover:bg-amber-50 text-amber-900 text-xs font-semibold flex items-center gap-1.5 transition-colors">
                 <i data-lucide="unfold-vertical" class="w-3.5 h-3.5 text-amber-600"></i>
@@ -930,122 +942,33 @@
         let pendingCloudPull = false;
         let lastLocalMutationAt = 0;
         let lastSyncedSnapshot = '';
+        let lastSuccessfulSyncLabel = '';
 
         const AUTO_SYNC_INTERVAL_MS = 50000;
         const GITHUB_INDEX_CHECK_INTERVAL_MS = 10000;
         let remainingSyncSeconds = Math.round(AUTO_SYNC_INTERVAL_MS / 1000);
 
-        function serializeMembersForComparison(list) {
-            return JSON.stringify((list || []).map(m => normalizeMemberRecord(m)));
-        }
-
-        function normalizeMemberRecord(raw) {
-            const item = raw && typeof raw === 'object' ? raw : {};
-            const id = item.id !== undefined && item.id !== null && String(item.id).trim() !== ''
-                ? String(item.id).trim()
-                : ('m_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7));
-
-            const gender = item.gender === 'P' ? 'P' : 'L';
-            const status = item.status === 'deceased' ? 'deceased' : 'alive';
-            const rawMarital = typeof item.maritalStatus === 'string' && item.maritalStatus.trim()
-                ? item.maritalStatus.trim()
-                : 'Bujang';
-            const maritalStatus = MARITAL_STATUS_LIST.includes(rawMarital) ? rawMarital : 'Bujang';
-
-            const parents = Array.isArray(item.parents)
-                ? [...new Set(item.parents.map(pid => String(pid).trim()).filter(pid => pid && pid !== id))]
-                : [];
-
-            const spouses = Array.isArray(item.spouses)
-                ? [...new Set(item.spouses.map(sid => String(sid).trim()).filter(sid => sid && sid !== id))]
-                : [];
-
-            const marriages = {};
-            if (item.marriages && typeof item.marriages === 'object') {
-                Object.entries(item.marriages).forEach(([spKey, rec]) => {
-                    const cleanKey = String(spKey).trim();
-                    if (!cleanKey || cleanKey === id) return;
-                    const entry = rec && typeof rec === 'object' ? rec : {};
-                    marriages[cleanKey] = {
-                        marriageDate: entry.marriageDate ? String(entry.marriageDate).slice(0, 10) : null,
-                        divorceDate: entry.divorceDate ? String(entry.divorceDate).slice(0, 10) : null
-                    };
-                });
-            }
-
-            return {
-                id,
-                name: typeof item.name === 'string' && item.name.trim() ? item.name.trim() : 'Ahli Keluarga',
-                nickname: typeof item.nickname === 'string' ? item.nickname.trim() : '',
-                gender,
-                maritalStatus,
-                birthDate: item.birthDate ? String(item.birthDate).slice(0, 10) : null,
-                deathDate: status === 'deceased' && item.deathDate ? String(item.deathDate).slice(0, 10) : null,
-                status,
-                isAdopted: Boolean(item.isAdopted),
-                birthState: typeof item.birthState === 'string' ? item.birthState.trim() : '',
-                birthDistrict: typeof item.birthDistrict === 'string' ? item.birthDistrict.trim() : '',
-                birthPlace: typeof item.birthPlace === 'string' ? item.birthPlace.trim() : '',
-                occupation: typeof item.occupation === 'string' ? item.occupation.trim() : '',
-                photo: typeof item.photo === 'string' ? item.photo.trim() : '',
-                bio: typeof item.bio === 'string' ? item.bio.trim() : '',
-                parents,
-                spouses,
-                marriages,
-                collapsed: Boolean(item.collapsed)
-            };
-        }
-
-        function repairBidirectionalRelationships() {
-            const byId = new Map(members.map(m => [String(m.id), m]));
-
-            members.forEach(m => {
-                m.parents = [...new Set((m.parents || []).map(pid => String(pid)).filter(pid => pid !== String(m.id) && byId.has(pid)))];
-                m.spouses = [...new Set((m.spouses || []).map(sid => String(sid)).filter(sid => sid !== String(m.id) && byId.has(sid)))];
-                if (!m.marriages || typeof m.marriages !== 'object') {
-                    m.marriages = {};
-                }
-            });
-
-            members.forEach(m => {
-                (m.spouses || []).forEach(spId => {
-                    const sp = byId.get(String(spId));
-                    if (!sp) return;
-                    if (!sp.spouses.includes(String(m.id))) {
-                        sp.spouses.push(String(m.id));
-                    }
-                    const recA = m.marriages[sp.id];
-                    const recB = sp.marriages[m.id];
-                    const merged = {
-                        marriageDate: (recA && recA.marriageDate) || (recB && recB.marriageDate) || null,
-                        divorceDate: (recA && recA.divorceDate) || (recB && recB.divorceDate) || null
-                    };
-                    if (merged.marriageDate || merged.divorceDate) {
-                        m.marriages[sp.id] = { ...merged };
-                        sp.marriages[m.id] = { ...merged };
-                    }
-                });
-            });
-        }
-
-        function saveToStorage(markAsLocalEdit = true) {
-            if (markAsLocalEdit) {
-                lastLocalMutationAt = Date.now();
-            }
+        function formatCurrentClockTime() {
             try {
-                repairBidirectionalRelationships();
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+                return new Date().toLocaleTimeString('ms-MY', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hour12: false
+                });
             } catch (err) {
-                console.warn('Gagal menyimpan ke localStorage:', err);
+                const now = new Date();
+                const pad = (n) => String(n).padStart(2, '0');
+                return `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
             }
+        }
 
-            if (cloudReady && supabaseClient) {
-                if (cloudSyncTimer) {
-                    clearTimeout(cloudSyncTimer);
-                }
-                cloudSyncTimer = setTimeout(() => {
-                    pushMembersToCloud();
-                }, 150);
+        function recordSuccessfulSyncTime(customLabel = '') {
+            const timeStr = customLabel || formatCurrentClockTime();
+            lastSuccessfulSyncLabel = timeStr;
+            const el = document.getElementById('lastSyncTimestampLabel');
+            if (el) {
+                el.textContent = timeStr;
             }
         }
 
@@ -1121,6 +1044,7 @@
             });
             if (hasNewerSchemaRows) {
                 console.warn('Kesan data versi lebih baharu di awan; muat naik disekat untuk elak menimpa data terkini.');
+                showVersionRefreshPopup('Versi baharu dikesan di awan. Sila refresh sebelum menyimpan perubahan.');
                 return false;
             }
 
@@ -1198,6 +1122,7 @@
                 }
 
                 lastSyncedSnapshot = serializeMembersForComparison(members);
+                recordSuccessfulSyncTime();
                 return true;
             }
 
@@ -1239,6 +1164,7 @@
                 }
             }
             lastSyncedSnapshot = serializeMembersForComparison(members);
+            recordSuccessfulSyncTime();
             return true;
         }
 
@@ -1369,6 +1295,7 @@
                 }
 
                 setCloudStatus('connected', 'Awan Aktif');
+                recordSuccessfulSyncTime();
                 if (showFeedback) {
                     showToast('Data awan berjaya disegerakkan.');
                 }
@@ -1505,16 +1432,122 @@
             return (hash >>> 0).toString(16);
         }
 
-        function showVersionRefreshPopup(toastMessage = 'Versi baharu index.html dikesan. Sila refresh halaman.') {
-            const versionModal = document.getElementById('versionRefreshModal');
-            if (versionModal && versionModal.classList.contains('hidden')) {
-                versionModal.classList.remove('hidden');
-                if (typeof lucide !== 'undefined' && lucide && typeof lucide.createIcons === 'function') {
-                    lucide.createIcons();
+        function normalizeMemberRecord(raw) {
+            const m = raw && typeof raw === 'object' ? raw : {};
+            const id = String(m.id || ('m_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7)));
+            const gender = m.gender === 'P' ? 'P' : 'L';
+            const status = m.status === 'deceased' ? 'deceased' : 'alive';
+            const maritalStatus = MARITAL_STATUS_LIST.includes(m.maritalStatus) ? m.maritalStatus : 'Bujang';
+            const parents = Array.isArray(m.parents)
+                ? [...new Set(m.parents.map(String).filter(pid => pid && pid !== id))]
+                : [];
+            const spouses = Array.isArray(m.spouses)
+                ? [...new Set(m.spouses.map(String).filter(sid => sid && sid !== id))]
+                : [];
+
+            const marriages = {};
+            if (m.marriages && typeof m.marriages === 'object') {
+                Object.keys(m.marriages).forEach(spId => {
+                    const spKey = String(spId || '').trim();
+                    if (!spKey || spKey === id) return;
+                    const rec = m.marriages[spId] || {};
+                    marriages[spKey] = {
+                        marriageDate: rec.marriageDate ? String(rec.marriageDate) : null,
+                        divorceDate: rec.divorceDate ? String(rec.divorceDate) : null
+                    };
+                });
+            }
+
+            return {
+                id,
+                name: String(m.name || 'Tanpa Nama').trim() || 'Tanpa Nama',
+                nickname: String(m.nickname || '').trim(),
+                gender,
+                maritalStatus,
+                birthDate: m.birthDate ? String(m.birthDate) : null,
+                deathDate: status === 'deceased' ? (m.deathDate ? String(m.deathDate) : null) : null,
+                status,
+                isAdopted: Boolean(m.isAdopted),
+                birthState: String(m.birthState || '').trim(),
+                birthDistrict: String(m.birthDistrict || '').trim(),
+                birthPlace: String(m.birthPlace || '').trim(),
+                occupation: String(m.occupation || '').trim(),
+                photo: typeof m.photo === 'string' ? m.photo : '',
+                bio: String(m.bio || '').trim(),
+                parents,
+                spouses,
+                marriages,
+                collapsed: Boolean(m.collapsed)
+            };
+        }
+
+        function repairBidirectionalRelationships() {
+            const validIds = new Set(members.map(m => String(m.id)));
+            members.forEach(m => {
+                m.id = String(m.id);
+                m.parents = [...new Set((m.parents || []).map(String).filter(pid => pid !== m.id && validIds.has(pid)))];
+                m.spouses = [...new Set((m.spouses || []).map(String).filter(sid => sid !== m.id && validIds.has(sid)))];
+                if (!m.marriages || typeof m.marriages !== 'object') {
+                    m.marriages = {};
                 }
-                if (typeof showToast === 'function' && toastMessage) {
-                    showToast(toastMessage);
-                }
+            });
+
+            members.forEach(m => {
+                (m.spouses || []).forEach(spId => {
+                    const sp = getMember(spId);
+                    if (!sp) return;
+                    if (!sp.spouses.includes(m.id)) {
+                        sp.spouses.push(m.id);
+                    }
+                    const recA = m.marriages[sp.id];
+                    const recB = sp.marriages[m.id];
+                    const mergedRec = {
+                        marriageDate: (recA && recA.marriageDate) || (recB && recB.marriageDate) || null,
+                        divorceDate: (recA && recA.divorceDate) || (recB && recB.divorceDate) || null
+                    };
+                    if (mergedRec.marriageDate || mergedRec.divorceDate) {
+                        m.marriages[sp.id] = { ...mergedRec };
+                        sp.marriages[m.id] = { ...mergedRec };
+                    }
+                });
+            });
+        }
+
+        function serializeMembersForComparison(list) {
+            const normalizedList = (Array.isArray(list) ? list : [])
+                .map(normalizeMemberRecord)
+                .sort((a, b) => String(a.id).localeCompare(String(b.id)))
+                .map(item => ({
+                    ...item,
+                    parents: [...item.parents].sort(),
+                    spouses: [...item.spouses].sort()
+                }));
+            return JSON.stringify(normalizedList);
+        }
+
+        function saveToStorage(syncImmediate = false) {
+            try {
+                repairBidirectionalRelationships();
+                lastLocalMutationAt = Date.now();
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+            } catch (err) {
+                console.warn('Gagal menyimpan ke localStorage:', err);
+            }
+
+            if (!cloudReady || !supabaseClient) return;
+
+            if (cloudSyncTimer) {
+                clearTimeout(cloudSyncTimer);
+                cloudSyncTimer = null;
+            }
+
+            if (syncImmediate) {
+                pushMembersToCloud();
+            } else {
+                cloudSyncTimer = setTimeout(() => {
+                    cloudSyncTimer = null;
+                    pushMembersToCloud();
+                }, 400);
             }
         }
 
@@ -3966,6 +3999,20 @@
                     return;
                 }
                 await loadFromCloud(true);
+            });
+
+            document.getElementById('testVersionPopupBtn')?.addEventListener('click', () => {
+                showVersionRefreshPopup('Mod pengujian: paparan popup notifikasi versi baharu.');
+            });
+
+            document.getElementById('goToGen1Btn')?.addEventListener('click', () => {
+                const gen1Member = members.find(m => (generationMap.get(m.id) || 1) === 1 && layoutPositions.has(m.id));
+                if (!gen1Member) {
+                    showToast('Tiada ahli Generasi 1 di atas kanvas.');
+                    return;
+                }
+                focusCameraOnMember(gen1Member.id);
+                showToast(`Memfokuskan ke Generasi 1: ${gen1Member.name}`);
             });
 
             const legendPanel = document.getElementById('legendPanel');
