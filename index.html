@@ -847,7 +847,7 @@
         const SPOUSE_GAP = 48;
         const SIBLING_GAP = 36;
         const COUPLE_GROUP_GAP = 64;
-        const LEVEL_HEIGHT = 220;
+        const LEVEL_HEIGHT = 276;
         const COLLAPSE_BTN_OFFSET = 14;
 
         let members = [];
@@ -2345,9 +2345,14 @@
                     familyHash = (familyHash * 31 + familyKey.charCodeAt(i)) % 100000;
                 }
 
-                const availableGap = Math.max(44, endY - parentBottomY);
-                const offsetRatio = 0.25 + ((familyHash % 5) * 0.12);
-                const midY = startY + Math.max(22, Math.min(availableGap - 18, availableGap * offsetRatio));
+                const availableGap = Math.max(76, endY - parentBottomY);
+                // Letakkan garisan mendatar di kawasan tengah yang lega dan seragam untuk semua keluarga
+                const slotOffset = ((familyHash % 5) - 2) * 10;
+                const baseMidY = parentBottomY + availableGap * 0.5;
+                const midY = Math.max(
+                    parentBottomY + 54,
+                    Math.min(endY - 54, baseMidY + slotOffset)
+                );
 
                 const d = `M ${startX} ${startY} L ${startX} ${midY} L ${endX} ${midY} L ${endX} ${endY}`;
                 const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
