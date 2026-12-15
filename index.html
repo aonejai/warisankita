@@ -874,6 +874,7 @@
         let isSyncingCloud = false;
         let pendingCloudPush = false;
         let pendingCloudPull = false;
+        let lastLocalMutationAt = 0;
 
         const AUTO_SYNC_INTERVAL_MS = 50000; // 50 saat untuk UPDATE dan refresh data dengan database
         let remainingSyncSeconds = Math.round(AUTO_SYNC_INTERVAL_MS / 1000);
@@ -993,7 +994,10 @@
         }
 
         // Menjadualkan penyimpanan ke localStorage dan penyegerakan ke Supabase
-        function saveToStorage() {
+        function saveToStorage(markAsLocalEdit = true) {
+            if (markAsLocalEdit) {
+                lastLocalMutationAt = Date.now();
+            }
             try {
                 repairBidirectionalRelationships();
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
@@ -1007,7 +1011,7 @@
                 }
                 cloudSyncTimer = setTimeout(() => {
                     pushMembersToCloud();
-                }, 400);
+                }, 150);
             }
         }
 
@@ -1048,16 +1052,40 @@
                 updated_at: nowIso
             }));
 
-            if (rows.length === 0) {
-                return true;
+            const { data: existingRows, error: fetchExistingErr } = await supabaseClient
+                .from(SUPABASE_TABLE)
+                .select('id');
+            if (fetchExistingErr) {
+                throw fetchExistingErr;
             }
 
-            const { error } = await supabaseClient
-                .from(SUPABASE_TABLE)
-                .upsert(rows, { onConflict: 'id' });
+            const currentIds = new Set(rows.map(r => String(r.id)));
+            const staleIds = (existingRows || [])
+                .map(r => String(r && r.id ? r.id : ''))
+                .filter(id => id && !currentIds.has(id));
 
-            if (error) {
-                throw error;
+            if (staleIds.length > 0) {
+                const { error: deleteErr } = await supabaseClient
+                    .from(SUPABASE_TABLE)
+                    .delete()
+                    .in('id', staleIds);
+                if (deleteErr) {
+                    throw deleteErr;
+                }
+            }
+
+            if (rows.length > 0) {
+                const { error, data } = await supabaseClient
+                    .from(SUPABASE_TABLE)
+                    .upsert(rows, { onConflict: 'id' })
+                    .select('id');
+
+                if (error) {
+                    throw error;
+                }
+                if (!Array.isArray(data) || data.length === 0) {
+                    throw new Error('Tiada baris dikemas kini di Supabase (semak RLS Policy).');
+                }
             }
             return true;
         }
@@ -1077,7 +1105,9 @@
                 return true;
             } catch (err) {
                 console.warn('Gagal menyimpan data ke Supabase:', err);
+                const errMsg = err && err.message ? err.message : 'Ralat simpan awan';
                 setCloudStatus('offline', 'Sandaran Lokal');
+                showToast(`Gagal update ke database: ${errMsg}`);
                 return false;
             } finally {
                 isSyncingCloud = false;
@@ -1116,6 +1146,16 @@
                     showToast('Sambungan awan tidak aktif.');
                 }
                 return false;
+            }
+
+            // Jika pengguna baru sahaja menyunting data dan push belum selesai, tolak dahulu perubahan terkini ke awan
+            const hasPendingPush = Boolean(cloudSyncTimer) || (Date.now() - lastLocalMutationAt < 2500);
+            if (hasPendingPush && members.length > 0) {
+                if (cloudSyncTimer) {
+                    clearTimeout(cloudSyncTimer);
+                    cloudSyncTimer = null;
+                }
+                await pushMembersToCloudInternal();
             }
 
             setCloudStatus('syncing', 'Menyegerak...');
@@ -1158,6 +1198,9 @@
                             closeProfileDrawer();
                         }
                     }
+                } else if (Array.isArray(data) && data.length === 0 && members.length > 0 && !showFeedback) {
+                    // Jika jadual awan masih kosong tetapi data tempatan/awal sudah wujud, muat naik ke awan
+                    await pushMembersToCloudInternal();
                 }
 
                 setCloudStatus('connected', 'Awan Aktif');
@@ -1230,8 +1273,16 @@
             isSyncingCloud = true;
             updateAutoSyncTimerDisplay();
             try {
+                if (cloudSyncTimer) {
+                    clearTimeout(cloudSyncTimer);
+                    cloudSyncTimer = null;
+                }
                 if (members.length > 0) {
-                    await pushMembersToCloudInternal();
+                    const pushed = await pushMembersToCloudInternal();
+                    if (!pushed) {
+                        return;
+                    }
+                    lastLocalMutationAt = Date.now();
                 }
                 await loadFromCloudInternal(false);
             } finally {
@@ -1257,11 +1308,10 @@
                 }
                 remainingSyncSeconds = Math.max(0, remainingSyncSeconds - 1);
                 updateAutoSyncTimerDisplay();
+                if (remainingSyncSeconds === 0) {
+                    runPeriodicDatabaseUpdateAndRefresh();
+                }
             }, 1000);
-
-            autoIntervalTimer = setInterval(() => {
-                runPeriodicDatabaseUpdateAndRefresh();
-            }, AUTO_SYNC_INTERVAL_MS);
 
             document.addEventListener('visibilitychange', updateAutoSyncTimerDisplay);
         }
@@ -3700,7 +3750,7 @@
             selectedMemberId = null;
             activeGenerationFilter = null;
             closeProfileDrawer();
-            saveToStorage();
+            saveToStorage(true);
             renderTree();
             fitTreeToScreen(true);
             showToast('Contoh salasilah keluarga telah dimuatkan.');
@@ -3716,7 +3766,9 @@
             renderTree();
 
             if (members.length > 0) fitTreeToScreen(false);
-            await loadFromCloud(false);
+            if (cloudReady && supabaseClient && members.length === 0) {
+                await loadFromCloud(false);
+            }
             startPeriodicDatabaseSync();
 
             const dataMenuBtn = document.getElementById('dataMenuBtn');
@@ -3750,7 +3802,7 @@
             document.getElementById('fitScreenBtn').addEventListener('click', () => fitTreeToScreen(true));
             document.getElementById('expandAllBtn').addEventListener('click', () => {
                 members.forEach(m => { m.collapsed = false; });
-                saveToStorage();
+                saveToStorage(true);
                 renderTree();
                 fitTreeToScreen(true);
                 showToast('Semua cabang keluarga telah dibuka.');
