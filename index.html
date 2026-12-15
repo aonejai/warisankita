@@ -1252,6 +1252,12 @@
             isSyncingCloud = true;
             updateAutoSyncTimerDisplay();
             setCloudStatus('syncing', 'Menyimpan...');
+            const syncGuardTimeout = setTimeout(() => {
+                if (isSyncingCloud) {
+                    isSyncingCloud = false;
+                    updateAutoSyncTimerDisplay();
+                }
+            }, 15000);
             try {
                 await pushMembersToCloudInternal();
                 setCloudStatus('connected', 'Awan Aktif');
@@ -1263,6 +1269,7 @@
                 showToast(`Gagal update ke database: ${errMsg}`);
                 return false;
             } finally {
+                clearTimeout(syncGuardTimeout);
                 isSyncingCloud = false;
                 updateAutoSyncTimerDisplay();
                 if (pendingCloudPush) {
@@ -1394,9 +1401,16 @@
             }
             isSyncingCloud = true;
             updateAutoSyncTimerDisplay();
+            const syncGuardTimeout = setTimeout(() => {
+                if (isSyncingCloud) {
+                    isSyncingCloud = false;
+                    updateAutoSyncTimerDisplay();
+                }
+            }, 15000);
             try {
                 return await loadFromCloudInternal(showFeedback);
             } finally {
+                clearTimeout(syncGuardTimeout);
                 isSyncingCloud = false;
                 updateAutoSyncTimerDisplay();
                 if (pendingCloudPush) {
@@ -1435,6 +1449,12 @@
             }
             isSyncingCloud = true;
             updateAutoSyncTimerDisplay();
+            const syncGuardTimeout = setTimeout(() => {
+                if (isSyncingCloud) {
+                    isSyncingCloud = false;
+                    updateAutoSyncTimerDisplay();
+                }
+            }, 15000);
             try {
                 if (cloudSyncTimer) {
                     clearTimeout(cloudSyncTimer);
@@ -1452,6 +1472,7 @@
                 }
                 await loadFromCloudInternal(false);
             } finally {
+                clearTimeout(syncGuardTimeout);
                 isSyncingCloud = false;
                 updateAutoSyncTimerDisplay();
             }
