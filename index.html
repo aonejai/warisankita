@@ -3480,6 +3480,7 @@
 
             const adoptedSuffix = memberB.isAdopted ? ' [Anak Angkat]' : '';
 
+            // 1. Pasangan langsung / bekas pasangan
             if ((memberA.spouses || []).includes(memberB.id)) {
                 const rec = (memberA.marriages && memberA.marriages[memberB.id]) || (memberB.marriages && memberB.marriages[memberA.id]) || {};
                 return rec.divorceDate
@@ -3488,12 +3489,51 @@
             }
 
             const getDirectParents = (m) => (m.parents || []).map(pid => getMember(pid)).filter(Boolean);
+            const getDirectChildren = (m) => members.filter(ch => (ch.parents || []).map(String).includes(String(m.id)));
             const shareAnyParent = (pList1, pList2) => {
                 const set1 = new Set(pList1.map(p => String(p.id)));
                 return pList2.some(p => set1.has(String(p.id)));
             };
+            const shareAllParents = (pList1, pList2) => {
+                if (pList1.length === 0 || pList2.length === 0 || pList1.length !== pList2.length) return false;
+                const set1 = new Set(pList1.map(p => String(p.id)));
+                const set2 = new Set(pList2.map(p => String(p.id)));
+                return set1.size === set2.size && Array.from(set1).every(id => set2.has(id));
+            };
 
             const parentsA = getDirectParents(memberA);
+            const spousesOfA = (memberA.spouses || []).map(sid => getMember(sid)).filter(Boolean);
+            const childrenOfA = getDirectChildren(memberA);
+
+            // 2. Ibu mertua / Bapa mertua (ibu bapa kepada pasangan A)
+            for (const spA of spousesOfA) {
+                const spParents = getDirectParents(spA);
+                if (spParents.some(p => String(p.id) === String(memberB.id))) {
+                    const inLawParentTitle = memberB.gender === 'P' ? 'Ibu mertua' : 'Bapa mertua';
+                    return `${memberB.name}${adoptedSuffix} ialah ${inLawParentTitle} kepada ${memberA.name} (ibu/bapa kepada pasangan ${spA.name}).`;
+                }
+            }
+
+            // 3. Menantu (pasangan kepada anak A)
+            for (const chA of childrenOfA) {
+                if ((chA.spouses || []).map(String).includes(String(memberB.id))) {
+                    const childAdoptedTag = chA.isAdopted ? ' (anak angkat)' : '';
+                    return `${memberB.name}${adoptedSuffix} ialah menantu kepada ${memberA.name} (pasangan kepada anak ${chA.name}${childAdoptedTag}).`;
+                }
+            }
+
+            // 4. Besan (ibu bapa kepada menantu / pasangan anak A)
+            for (const chA of childrenOfA) {
+                const chSpouses = (chA.spouses || []).map(sid => getMember(sid)).filter(Boolean);
+                for (const chSp of chSpouses) {
+                    const chSpParents = getDirectParents(chSp);
+                    if (chSpParents.some(p => String(p.id) === String(memberB.id))) {
+                        return `${memberB.name}${adoptedSuffix} ialah besan kepada ${memberA.name} (ibu/bapa kepada ${chSp.name}, pasangan ${chA.name}).`;
+                    }
+                }
+            }
+
+            // 5. Abang ipar / Kakak ipar (pasangan adik-beradik A atau adik-beradik pasangan A)
             const isSiblingOfMemberA = (cand) => {
                 if (!cand || cand.id === memberA.id) return false;
                 const candParents = getDirectParents(cand);
@@ -3509,7 +3549,6 @@
                 return `${memberB.name}${adoptedSuffix} ialah ${inLawTitle} kepada ${memberA.name} (pasangan kepada ${spouseOfSiblingA.name}).`;
             }
 
-            const spousesOfA = (memberA.spouses || []).map(sid => getMember(sid)).filter(Boolean);
             for (const spA of spousesOfA) {
                 const parentsSpA = getDirectParents(spA);
                 const parentsB = getDirectParents(memberB);
@@ -3517,6 +3556,22 @@
                     const inLawTitle = memberB.gender === 'P' ? 'Kakak ipar' : 'Abang ipar';
                     return `${memberB.name}${adoptedSuffix} ialah ${inLawTitle} kepada ${memberA.name} (adik-beradik pasangan ${spA.name}).`;
                 }
+            }
+
+            // 6. Adik-beradik langsung (kandung, kembar, seibu/sebapa atau tiri)
+            const parentsB = getDirectParents(memberB);
+            if (parentsA.length > 0 && parentsB.length > 0 && shareAnyParent(parentsA, parentsB)) {
+                const sameBirthDate = Boolean(memberA.birthDate && memberB.birthDate && String(memberA.birthDate) === String(memberB.birthDate));
+                const fullSiblings = shareAllParents(parentsA, parentsB);
+                let sibTypeLabel = fullSiblings ? 'adik-beradik kandung' : 'adik-beradik seibu/sebapa atau tiri';
+                if (sameBirthDate) {
+                    sibTypeLabel = fullSiblings ? 'kembar kandung' : 'kembar';
+                }
+                const orderDiff = compareSiblingsOldestToYoungest(memberB, memberA);
+                const ageTag = sameBirthDate
+                    ? 'usia sama'
+                    : (orderDiff < 0 ? (memberB.gender === 'P' ? 'lebih tua / kakak' : 'lebih tua / abang') : 'lebih muda / adik');
+                return `${memberB.name}${adoptedSuffix} ialah ${sibTypeLabel} kepada ${memberA.name} (${ageTag}).`;
             }
 
             function getAncestorDepths(rootId) {
@@ -3542,8 +3597,8 @@
 
             if (ancA.has(memberB.id)) {
                 const d = ancA.get(memberB.id);
-                if (d === 1) return `${memberB.name}${adoptedSuffix} ialah Ibu/Bapa kepada ${memberA.name}.`;
-                if (d === 2) return `${memberB.name}${adoptedSuffix} ialah Datuk/Nenek kepada ${memberA.name}.`;
+                if (d === 1) return `${memberB.name}${adoptedSuffix} ialah ${memberB.gender === 'P' ? 'Ibu' : 'Bapa'} kepada ${memberA.name}.`;
+                if (d === 2) return `${memberB.name}${adoptedSuffix} ialah ${memberB.gender === 'P' ? 'Nenek' : 'Datuk'} kepada ${memberA.name}.`;
                 if (d === 3) return `${memberB.name}${adoptedSuffix} ialah Moyang kepada ${memberA.name}.`;
                 return `${memberB.name}${adoptedSuffix} ialah leluhur generasi ke-${d} di atas ${memberA.name}.`;
             }
@@ -3578,10 +3633,16 @@
                 return `${memberB.name}${adoptedSuffix} ialah adik-beradik kandung/seibu-sebapa kepada ${memberA.name}.`;
             }
             if (bestPair.dA === 1 && bestPair.dB > 1) {
-                return `${memberB.name}${adoptedSuffix} ialah anak saudara / keturunan generasi ke-${bestPair.dB - 1} di bawah adik-beradik ${memberA.name}.`;
+                const nephewNieceLabel = bestPair.dB === 2
+                    ? (memberB.gender === 'P' ? 'anak saudara perempuan' : 'anak saudara lelaki')
+                    : `keturunan generasi ke-${bestPair.dB - 1} di bawah adik-beradik`;
+                return `${memberB.name}${adoptedSuffix} ialah ${nephewNieceLabel} kepada ${memberA.name}.`;
             }
             if (bestPair.dB === 1 && bestPair.dA > 1) {
-                return `${memberB.name}${adoptedSuffix} ialah bapa/ibu saudara (generasi ke-${bestPair.dA - 1} di atas adik-beradik ${memberA.name}).`;
+                const auntUncleLabel = bestPair.dA === 2
+                    ? (memberB.gender === 'P' ? 'ibu saudara' : 'bapa saudara')
+                    : `leluhur generasi ke-${bestPair.dA - 1} di atas adik-beradik`;
+                return `${memberB.name}${adoptedSuffix} ialah ${auntUncleLabel} kepada ${memberA.name}.`;
             }
             const cousinDegree = Math.min(bestPair.dA, bestPair.dB) - 1;
             const removed = Math.abs(bestPair.dA - bestPair.dB);
