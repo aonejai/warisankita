@@ -782,8 +782,17 @@
                 <p>
                     Sistem Salasilah Keluarga <strong class="text-emerald-950">WarisanKita</strong> baru sahaja dikemas kini dengan versi baharu.
                 </p>
-                <p class="bg-amber-50/90 border border-amber-200/90 text-amber-950 rounded-2xl p-3.5 text-xs">
-                    Mohon semua ahli keluarga untuk <strong>refresh</strong> halaman laman web ini (tekan <strong>Ctrl + F5</strong> di komputer atau tarik ke bawah untuk <em>refresh</em> di telefon) sebelum menambah atau menyunting sebarang maklumat supaya perubahan tidak tertimpa oleh versi lama.
+                <div class="bg-amber-50/90 border border-amber-200/90 text-amber-950 rounded-2xl p-3.5 text-xs space-y-2">
+                    <p>
+                        Mohon semua ahli keluarga untuk <strong>refresh</strong> halaman laman web sebelum menambah atau menyunting sebarang maklumat bagi memastikan perubahan menggunakan versi terkini dan tidak kembali kepada data lama:
+                    </p>
+                    <ul class="list-disc pl-4 space-y-1">
+                        <li><strong>Komputer</strong>: Tekan <strong>Ctrl + F5</strong> (atau <strong>Cmd + Shift + R</strong> pada Mac).</li>
+                        <li><strong>Telefon / Tablet</strong>: Tarik ke bawah untuk <em>refresh</em> (<em>pull-to-refresh</em>), atau buka menu pelayar (<code>⋮</code> / <code>...</code>) dan pilih <strong>Reload</strong> / <strong>Refresh</strong>.</li>
+                    </ul>
+                </div>
+                <p class="text-xs text-slate-600">
+                    Jika maklumat masih kelihatan lama selepas di-<em>refresh</em>, sila tutup tab atau pelayar ini sepenuhnya dan buka semula pautan <strong>WarisanKita</strong>.
                 </p>
                 <p class="text-xs text-slate-500">Terima kasih atas kerjasama semua!</p>
             </div>
@@ -922,15 +931,14 @@
         let lastLocalMutationAt = 0;
         let lastSyncedSnapshot = '';
 
-        const AUTO_SYNC_INTERVAL_MS = 50000; // 50 saat untuk UPDATE dan refresh data dengan database
-        const GITHUB_INDEX_CHECK_INTERVAL_MS = 10000; // Semak perubahan index.html di GitHub setiap 10 saat
+        const AUTO_SYNC_INTERVAL_MS = 50000;
+        const GITHUB_INDEX_CHECK_INTERVAL_MS = 10000;
         let remainingSyncSeconds = Math.round(AUTO_SYNC_INTERVAL_MS / 1000);
 
         function serializeMembersForComparison(list) {
             return JSON.stringify((list || []).map(m => normalizeMemberRecord(m)));
         }
 
-        // Menyeragamkan struktur rekod ahli keluarga supaya selamat digunakan di kanvas dan awan
         function normalizeMemberRecord(raw) {
             const item = raw && typeof raw === 'object' ? raw : {};
             const id = item.id !== undefined && item.id !== null && String(item.id).trim() !== ''
@@ -988,7 +996,6 @@
             };
         }
 
-        // Memastikan hubungan pasangan dan rekod perkahwinan selari dua hala antara ahli
         function repairBidirectionalRelationships() {
             const byId = new Map(members.map(m => [String(m.id), m]));
 
@@ -1021,7 +1028,6 @@
             });
         }
 
-        // Menjadualkan penyimpanan ke localStorage dan penyegerakan ke Supabase
         function saveToStorage(markAsLocalEdit = true) {
             if (markAsLocalEdit) {
                 lastLocalMutationAt = Date.now();
@@ -1043,7 +1049,6 @@
             }
         }
 
-        // Memulakan sambungan klien Supabase menggunakan URL dan kunci awam yang ditetapkan
         function setCloudStatus(state, label) {
             const badge = document.getElementById('cloudStatusBadge');
             const dot = document.getElementById('cloudStatusDot');
@@ -1098,7 +1103,6 @@
             }
         }
 
-        // Menghantar rekod ahli terkini ke jadual Supabase (upsert)
         async function pushMembersToCloudInternal() {
             if (!cloudReady || !supabaseClient) return false;
             repairBidirectionalRelationships();
@@ -1111,7 +1115,6 @@
                 throw fetchExistingErr;
             }
 
-            // Elakkan klien versi lama daripada memadam atau menimpa data versi skema lebih baharu
             const hasNewerSchemaRows = (existingRows || []).some(r => {
                 const ver = Number(r && r.payload && r.payload._schemaVersion ? r.payload._schemaVersion : 1);
                 return ver > APP_DATA_VERSION;
@@ -1121,12 +1124,10 @@
                 return false;
             }
 
-            // Kesan sama ada lajur id Supabase berjenis bigint (nombor sahaja) atau teks/uuid
             const isBigIntColumn = (existingRows || []).some(r => r && r.id !== null && r.id !== undefined && /^\d+$/.test(String(r.id))) ||
                 members.some(m => /^\d+$/.test(String(m.id)));
 
             if (isBigIntColumn) {
-                // Gunakan payload->>'id' sebagai kunci logik apabila lajur id adalah bigint
                 const payloadMap = new Map();
                 members.forEach(m => {
                     const norm = normalizeMemberRecord(m);
@@ -1145,7 +1146,6 @@
                     }
                 });
 
-                // Padam baris yang tidak lagi wujud dalam senarai ahli semasa
                 const idsToDelete = [];
                 existingByPayloadId.forEach((rowObj, logicalId) => {
                     if (!payloadMap.has(logicalId) && rowObj && rowObj.id !== undefined && rowObj.id !== null) {
@@ -1160,7 +1160,6 @@
                     if (delErr) throw delErr;
                 }
 
-                // Kemas kini baris sedia ada atau masukkan baris baharu dengan id bigint unik
                 let maxNumericId = (existingRows || []).reduce((maxVal, r) => {
                     const num = Number(r && r.id);
                     return Number.isFinite(num) && num > maxVal ? num : maxVal;
@@ -1282,7 +1281,6 @@
             }
         }
 
-        // Memadam satu baris rekod ahli daripada jadual Supabase
         async function deleteMemberRowFromCloud(memberId) {
             if (!cloudReady || !supabaseClient || !memberId) return false;
             try {
@@ -1307,7 +1305,6 @@
             }
         }
 
-        // Memuat turun rekod daripada Supabase dan menyegarkan paparan pokok
         async function loadFromCloudInternal(showFeedback = false) {
             if (!cloudReady || !supabaseClient) {
                 if (showFeedback) {
@@ -1316,7 +1313,6 @@
                 return false;
             }
 
-            // Jika pengguna baru sahaja menyunting data dan push belum selesai, tolak dahulu perubahan terkini ke awan
             const hasUnsavedLocalEdit = (Boolean(cloudSyncTimer) || (Date.now() - lastLocalMutationAt < 5000))
                 && serializeMembersForComparison(members) !== lastSyncedSnapshot;
             if (hasUnsavedLocalEdit && members.length > 0) {
@@ -1369,7 +1365,6 @@
                         }
                     }
                 } else if (Array.isArray(data) && data.length === 0 && members.length > 0 && !showFeedback) {
-                    // Jika jadual awan masih kosong tetapi data tempatan/awal sudah wujud, muat naik ke awan
                     await pushMembersToCloudInternal();
                 }
 
@@ -1423,7 +1418,6 @@
             }
         }
 
-        // Mengemas kini paparan undur masa timer pada butang dan menu Urus Data
         function updateAutoSyncTimerDisplay() {
             const label = isSyncingCloud
                 ? 'SYNC'
@@ -1434,7 +1428,6 @@
             if (dropBadge) dropBadge.textContent = label;
         }
 
-        // Menjalankan kitaran UPDATE (push) dan refresh (pull) data dengan pangkalan data setiap 50 saat
         async function runPeriodicDatabaseUpdateAndRefresh() {
             remainingSyncSeconds = Math.round(AUTO_SYNC_INTERVAL_MS / 1000);
             updateAutoSyncTimerDisplay();
@@ -1460,7 +1453,6 @@
                     clearTimeout(cloudSyncTimer);
                     cloudSyncTimer = null;
                 }
-                // Hanya push ke database jika terdapat perubahan tempatan baharu daripada sesi ini
                 const hasLocalChangesToPush = members.length > 0
                     && lastLocalMutationAt > 0
                     && serializeMembersForComparison(members) !== lastSyncedSnapshot;
@@ -1503,9 +1495,7 @@
             document.addEventListener('visibilitychange', updateAutoSyncTimerDisplay);
         }
 
-        // Menyemak sama ada fail index.html di pelayan / GitHub telah berubah semasa sesi aktif
         function computeSimpleContentHash(text) {
-            // Buang token timestamp dinamik supaya perbandingan kandungan HTML stabil antara semakan
             const normalizedText = String(text || '').replace(/_vcheck=\d+/g, '_vcheck=0');
             let hash = 2166136261;
             for (let i = 0; i < normalizedText.length; i++) {
@@ -1565,7 +1555,7 @@
                     }
                 }
             } catch (err) {
-                // Abaikan ralat rangkaian sementara supaya tidak mengganggu penggunaan kanvas
+                // Abaikan ralat rangkaian sementara
             }
         }
 
@@ -1796,7 +1786,6 @@
                 .replace(/'/g, '&#039;');
         }
 
-        // Mengira generasi setiap ahli supaya ibu bapa berada di atas anak
         function computeGenerations() {
             const genMap = new Map();
             members.forEach(m => genMap.set(m.id, 1));
@@ -1859,7 +1848,6 @@
             return genMap;
         }
 
-        // Menyusun adik-beradik daripada yang paling tua kepada yang paling muda
         function compareSiblingsOldestToYoungest(a, b) {
             const parseValidBirthMs = (m) => {
                 const raw = m && m.birthDate ? String(m.birthDate).trim() : '';
@@ -1887,74 +1875,15 @@
             return idxA - idxB;
         }
 
-        // Membandingkan dua ahli mengikut usia (lebih tua = tarikh lahir lebih awal = di kiri)
         function compareOlderToYounger(a, b) {
             return compareSiblingsOldestToYoungest(a, b);
         }
 
-        // Menyusun pasangan supaya lelaki berada di sebelah kiri dan perempuan di sebelah kanan
         function compareSpousePairMaleLeft(a, b) {
             if (a && b && a.gender !== b.gender) {
                 return a.gender === 'L' ? -1 : 1;
             }
             return compareOlderToYounger(a, b);
-        }
-
-        function resolveNonCrossingOrder(visibleMembers) {
-            const orderedIds = [];
-            const visited = new Set();
-
-            function collectDescendantOrder(memberId, trail = new Set()) {
-                const m = getMember(memberId);
-                if (!m || visited.has(m.id) || trail.has(m.id)) return;
-                const nextTrail = new Set(trail);
-                nextTrail.add(m.id);
-
-                const spouses = (m.spouses || [])
-                    .map(sid => getMember(sid))
-                    .filter(Boolean)
-                    .sort(compareSpousePairMaleLeft);
-
-                const unit = [m, ...spouses].filter((u, idx, arr) => arr.findIndex(x => x.id === u.id) === idx);
-                unit.sort(compareSpousePairMaleLeft);
-                unit.forEach(u => {
-                    if (!visited.has(u.id)) {
-                        visited.add(u.id);
-                        orderedIds.push(u.id);
-                    }
-                });
-
-                const unitIds = new Set(unit.map(u => u.id));
-                const directChildren = [];
-                members.forEach(ch => {
-                    if (!visibleMembers.some(vm => vm.id === ch.id)) return;
-                    const cParents = ch.parents || [];
-                    if (cParents.some(pid => unitIds.has(pid)) && !directChildren.some(dc => dc.id === ch.id)) {
-                        directChildren.push(ch);
-                    }
-                });
-
-                directChildren.sort(compareSiblingsOldestToYoungest);
-                directChildren.forEach(ch => collectDescendantOrder(ch.id, nextTrail));
-            }
-
-            const roots = visibleMembers
-                .filter(m => !(m.parents || []).some(pid => visibleMembers.some(vm => vm.id === pid)))
-                .sort((a, b) => {
-                    const genDiff = (generationMap.get(a.id) || 1) - (generationMap.get(b.id) || 1);
-                    if (genDiff !== 0) return genDiff;
-                    return compareSiblingsOldestToYoungest(a, b);
-                });
-
-            roots.forEach(r => collectDescendantOrder(r.id));
-            visibleMembers.forEach(m => {
-                if (!visited.has(m.id)) {
-                    visited.add(m.id);
-                    orderedIds.push(m.id);
-                }
-            });
-
-            return orderedIds;
         }
 
         function isMemberHiddenByCollapse(memberId) {
@@ -1977,7 +1906,6 @@
             return hasCollapsedAncestor(memberId);
         }
 
-        // Mengira koordinat (x, y) setiap kad pada kanvas dengan susunan pokok yang stabil
         function computeTreeLayout() {
             layoutPositions.clear();
             generationMap = computeGenerations();
@@ -2098,7 +2026,6 @@
                     if (idx < childIds.length - 1) childrenTotalW += dynamicSiblingGap;
                 });
 
-                // Pusatkan unit ibu bapa tepat di atas lebar subpokoknya
                 const unitStartX = leftX + Math.max(0, (subtreeW - ownWidth) / 2);
                 const maxGen = Math.max(...unit.map(u => generationMap.get(u.id) || 1));
                 const y = (maxGen - 1) * LEVEL_HEIGHT + 60;
@@ -2112,7 +2039,6 @@
 
                 if (anyCollapsed || childIds.length === 0) return;
 
-                // Pusatkan barisan anak di bawah blok subpokok ibu bapa
                 const childrenStartX = leftX + Math.max(0, (subtreeW - childrenTotalW) / 2);
                 let cursorX = childrenStartX;
 
@@ -2149,7 +2075,6 @@
                 }
             });
 
-            // Pastikan pasangan bersebelahan dan tidak bertindih dalam setiap generasi tanpa merombak urutan pokok
             const byGen = new Map();
             visibleMembers.forEach(m => {
                 const pos = layoutPositions.get(m.id);
@@ -2297,7 +2222,6 @@
             return related;
         }
 
-        // Melukis garisan penghubung dan kad ahli keluarga pada kanvas
         function renderTree() {
             computeTreeLayout();
 
@@ -2454,7 +2378,6 @@
                     validParents.some(vp => highlightedSet.has(vp.id))
                 );
 
-                // Gunakan On-Page Connector khusus untuk hubungan Amirah atau Rosni dengan ibu bapanya
                 const isAmirahChild = Boolean(
                     (child.name && child.name.toLowerCase().includes('amirah')) ||
                     (child.nickname && child.nickname.toLowerCase().includes('amirah'))
@@ -2526,7 +2449,6 @@
                     return;
                 }
 
-                // Asingkan ketinggian garisan mendatar (midY) mengikut unit keluarga ibu bapa supaya tidak berkongsi garis sama
                 const familyKey = validParents
                     .map(vp => vp.id)
                     .sort()
@@ -2828,7 +2750,6 @@
             applyCameraTransform(true);
         }
 
-        // Mengurus seretan kanvas, zum tetikus, dan cubitan dua jari pada skrin sentuh
         function setupCanvasInteractions() {
             const viewport = document.getElementById('canvasViewport');
             let isDragging = false;
@@ -3425,7 +3346,6 @@
             document.getElementById('memberModal').classList.add('hidden');
         }
 
-        // Menyelaraskan status perkahwinan pasangan yang masih hidup apabila seorang ahli meninggal dunia
         function syncSpousesOnDeath(deceasedMember) {
             const updatedLabels = [];
             if (!deceasedMember || deceasedMember.status !== 'deceased') return updatedLabels;
@@ -3447,7 +3367,6 @@
             return updatedLabels;
         }
 
-        // Menyimpan perubahan atau penambahan ahli baharu
         function handleMemberFormSubmit(e) {
             e.preventDefault();
             const mode = document.getElementById('formMode').value;
@@ -4213,7 +4132,6 @@
                 if (typeof fn === 'function') fn();
             });
 
-            // Mengurus popup mesej refresh kepada pengguna versi lama dan perubahan index.html
             const VERSION_POPUP_SEEN_KEY = `warisankita_refresh_notice_seen_v${APP_DATA_VERSION}`;
             const versionModal = document.getElementById('versionRefreshModal');
             const closeVersionModal = (markSeen = true) => {
