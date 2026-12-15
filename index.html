@@ -1137,9 +1137,13 @@
 
         let accessState = {
             currentUserEmail: '',
+            currentUserName: '',
             superadminEmail: 'aonejai@gmail.com',
             superadminVerified: false,
-            roleAssignments: {}
+            roleAssignments: {},
+            emailOwnerNames: {
+                'aonejai@gmail.com': 'Aonejai'
+            }
         };
 
         function getMember(id) {
@@ -1155,6 +1159,35 @@
         function isValidGmailFormat(email) {
             const norm = normalizeGmailAddress(email);
             return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(norm);
+        }
+
+        function formatNameFromEmailAddress(email) {
+            const norm = normalizeGmailAddress(email);
+            if (!norm) return '';
+            if (accessState.emailOwnerNames && accessState.emailOwnerNames[norm]) {
+                return String(accessState.emailOwnerNames[norm]).trim();
+            }
+            const localPart = norm.split('@')[0] || '';
+            const cleanedWords = localPart
+                .replace(/[._-]+/g, ' ')
+                .replace(/\d+/g, ' ')
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean);
+            if (cleanedWords.length === 0) return localPart;
+            return cleanedWords
+                .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+                .join(' ');
+        }
+
+        function resolveOwnerDisplayName(email = '', metaName = '') {
+            const norm = normalizeGmailAddress(email || accessState.currentUserEmail);
+            if (norm && accessState.emailOwnerNames && accessState.emailOwnerNames[norm]) {
+                return String(accessState.emailOwnerNames[norm]).trim();
+            }
+            const cleanMeta = String(metaName || accessState.currentUserName || '').trim();
+            if (cleanMeta) return cleanMeta;
+            return formatNameFromEmailAddress(norm);
         }
 
         function getCurrentUserRole() {
@@ -1196,9 +1229,11 @@
                 const isSuperSession = email === normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL) && Boolean(accessState.superadminVerified);
                 localStorage.setItem(ACCESS_CONTROL_STORAGE_KEY, JSON.stringify({
                     currentUserEmail: email,
+                    currentUserName: String(accessState.currentUserName || '').trim(),
                     superadminEmail: normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL),
                     superadminVerified: isSuperSession,
-                    roleAssignments: accessState.roleAssignments || {}
+                    roleAssignments: accessState.roleAssignments || {},
+                    emailOwnerNames: accessState.emailOwnerNames || {}
                 }));
             } catch (err) {
                 console.warn('Gagal menyimpan tetapan akses Gmail:', err);
@@ -1209,9 +1244,13 @@
             const lockedSuper = normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL);
             accessState = {
                 currentUserEmail: '',
+                currentUserName: '',
                 superadminEmail: lockedSuper,
                 superadminVerified: false,
-                roleAssignments: {}
+                roleAssignments: {},
+                emailOwnerNames: {
+                    [lockedSuper]: 'Aonejai'
+                }
             };
             try {
                 const raw = localStorage.getItem(ACCESS_CONTROL_STORAGE_KEY);
@@ -1222,6 +1261,16 @@
                         accessState.currentUserEmail = savedEmail;
                         accessState.superadminEmail = lockedSuper;
                         accessState.superadminVerified = (savedEmail === lockedSuper) && Boolean(parsed.superadminVerified);
+                        if (parsed.emailOwnerNames && typeof parsed.emailOwnerNames === 'object') {
+                            Object.keys(parsed.emailOwnerNames).forEach(k => {
+                                const nk = normalizeGmailAddress(k);
+                                const ownerVal = String(parsed.emailOwnerNames[k] || '').trim();
+                                if (nk && ownerVal) {
+                                    accessState.emailOwnerNames[nk] = ownerVal;
+                                }
+                            });
+                        }
+                        accessState.currentUserName = String(parsed.currentUserName || '').trim() || resolveOwnerDisplayName(savedEmail);
                         if (parsed.roleAssignments && typeof parsed.roleAssignments === 'object') {
                             const cleanMap = {};
                             Object.keys(parsed.roleAssignments).forEach(k => {
@@ -1239,19 +1288,29 @@
                 console.warn('Gagal membaca tetapan akses Gmail:', err);
             }
             accessState.superadminEmail = lockedSuper;
+            if (!accessState.emailOwnerNames[lockedSuper]) {
+                accessState.emailOwnerNames[lockedSuper] = 'Aonejai';
+            }
         }
 
         function applyAuthenticatedGoogleUser(userObj) {
             const lockedSuper = normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL);
             if (!userObj || !userObj.email) {
                 accessState.currentUserEmail = '';
+                accessState.currentUserName = '';
                 accessState.superadminVerified = false;
                 saveAccessControlState();
                 refreshAccessRoleUI();
                 return;
             }
             const verifiedEmail = normalizeGmailAddress(userObj.email);
+            const meta = (userObj.user_metadata && typeof userObj.user_metadata === 'object') ? userObj.user_metadata : {};
+            const googleFullName = String(meta.full_name || meta.name || meta.given_name || '').trim();
+            if (googleFullName && !accessState.emailOwnerNames[verifiedEmail]) {
+                accessState.emailOwnerNames[verifiedEmail] = googleFullName;
+            }
             accessState.currentUserEmail = verifiedEmail;
+            accessState.currentUserName = resolveOwnerDisplayName(verifiedEmail, googleFullName);
             accessState.superadminEmail = lockedSuper;
             accessState.superadminVerified = (verifiedEmail === lockedSuper);
             saveAccessControlState();
@@ -1316,12 +1375,14 @@
             const canEdit = canEditFamilyData();
             const isSuper = isSuperadminUser();
             const email = normalizeGmailAddress(accessState.currentUserEmail);
+            const ownerName = isLoggedIn ? resolveOwnerDisplayName(email, accessState.currentUserName) : '';
 
             const roleBadgeText = document.getElementById('currentRoleBadgeText');
             const gmailBadgeText = document.getElementById('currentGmailBadgeText');
             if (roleBadgeText) roleBadgeText.textContent = roleLabel;
             if (gmailBadgeText) {
-                gmailBadgeText.textContent = email ? `• ${email}` : '• Belum log masuk';
+                gmailBadgeText.textContent = ownerName ? `• ${ownerName}` : (email ? `• ${email}` : '• Belum log masuk');
+                gmailBadgeText.title = email || '';
             }
 
             const openGmailBtn = document.getElementById('openGmailPopupBtn');
@@ -1367,7 +1428,11 @@
             const listEl = document.getElementById('roleAssignmentsList');
 
             if (sessionEmailEl) {
-                sessionEmailEl.textContent = email || 'Belum log masuk Gmail';
+                if (email && ownerName && ownerName.toLowerCase() !== email) {
+                    sessionEmailEl.textContent = `${ownerName} (${email})`;
+                } else {
+                    sessionEmailEl.textContent = email || 'Belum log masuk Gmail';
+                }
             }
             if (sessionRolePill) {
                 sessionRolePill.textContent = roleLabel;
@@ -1389,14 +1454,15 @@
                 } else {
                     listEl.innerHTML = entries.map(([addr, assignedRole]) => {
                         const assignedLabel = getRoleLabel(assignedRole);
+                        const ownerDisplay = resolveOwnerDisplayName(addr);
                         const removeBtnHtml = isSuper
                             ? `<button type="button" data-remove-role-email="${escapeHtml(addr)}" class="remove-role-btn text-[10.5px] font-bold text-rose-600 hover:text-rose-800 px-2 py-0.5 rounded-lg hover:bg-rose-50 cursor-pointer">Buang</button>`
                             : '';
                         return `
                             <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-amber-200/70 text-xs">
                                 <div class="min-w-0">
-                                    <p class="font-semibold text-slate-800 truncate">${escapeHtml(addr)}</p>
-                                    <p class="text-[10.5px] font-bold text-emerald-800">${escapeHtml(assignedLabel)}</p>
+                                    <p class="font-bold text-slate-900 truncate">${escapeHtml(ownerDisplay)}</p>
+                                    <p class="text-[10.5px] text-slate-500 truncate">${escapeHtml(addr)} • <span class="font-bold text-emerald-800">${escapeHtml(assignedLabel)}</span></p>
                                 </div>
                                 ${removeBtnHtml}
                             </div>
