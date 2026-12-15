@@ -339,10 +339,27 @@
             <div id="generationBadges" class="space-y-1.5 text-xs"></div>
 
             <div id="monthlyAnniversaryBox" class="hidden mt-3 pt-2.5 border-t border-slate-100 space-y-1.5">
-                <p class="text-[10px] font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1">
-                    <i data-lucide="cake" class="w-3 h-3 text-amber-600"></i>
-                    <span>Peringatan Bulan Ini</span>
-                </p>
+                <div class="flex items-center justify-between gap-1">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1">
+                        <i data-lucide="cake" class="w-3 h-3 text-amber-600"></i>
+                        <span>Peringatan Bulan Ini</span>
+                    </p>
+                    <select id="anniversaryMonthSelect" title="Pilih bulan untuk semak tarikh penting" class="px-1.5 py-0.5 rounded-md border border-amber-200 bg-white text-[10px] font-bold text-amber-900 outline-none focus:border-amber-500">
+                        <option value="all">Bulan Ini</option>
+                        <option value="1">Jan</option>
+                        <option value="2">Feb</option>
+                        <option value="3">Mac</option>
+                        <option value="4">Apr</option>
+                        <option value="5">Mei</option>
+                        <option value="6">Jun</option>
+                        <option value="7">Jul</option>
+                        <option value="8">Ogo</option>
+                        <option value="9">Sep</option>
+                        <option value="10">Okt</option>
+                        <option value="11">Nov</option>
+                        <option value="12">Dis</option>
+                    </select>
+                </div>
                 <div id="monthlyAnniversaryList" class="space-y-1 text-[11px] text-slate-700 bg-amber-50/80 border border-amber-200/80 rounded-xl p-2"></div>
             </div>
 
@@ -585,6 +602,16 @@
                             <p id="drawerUpdatedAt" class="text-xs font-semibold text-slate-600">-</p>
                         </div>
                     </div>
+
+                    <div class="flex items-start gap-3">
+                        <div class="p-2 rounded-lg bg-white text-emerald-700 shadow-sm">
+                            <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-[11px] text-slate-400 font-semibold uppercase">Kelengkapan Rekod</p>
+                            <p id="drawerCompletenessInfo" class="text-xs font-semibold text-slate-700">-</p>
+                        </div>
+                    </div>
                 </div>
 
                 <div id="drawerMarriageWrapper" class="hidden">
@@ -604,11 +631,25 @@
                             <i data-lucide="git-compare" class="w-3.5 h-3.5 text-emerald-700"></i>
                             <span>Semak Jarak Hubungan</span>
                         </h3>
+                        <button id="btnHighlightKinshipPath" type="button" class="text-[10.5px] font-bold text-emerald-800 hover:text-emerald-950 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-lg transition-colors">
+                            Sorot Laluan
+                        </button>
                     </div>
                     <select id="drawerKinshipTargetSelect" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-emerald-600">
                         <option value="">-- Pilih ahli lain untuk semak pertalian --</option>
                     </select>
                     <p id="drawerKinshipResult" class="text-xs text-slate-600 leading-relaxed pt-0.5">Pilih mana-mana ahli keluarga untuk melihat pertalian salasilah mereka.</p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btnExportMemberCard" type="button" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-800 hover:text-emerald-900 border border-slate-200 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors">
+                        <i data-lucide="file-user" class="w-3.5 h-3.5 text-emerald-700"></i>
+                        <span>Eksport Profil</span>
+                    </button>
+                    <button id="btnExportBranchSummary" type="button" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-amber-50 text-slate-800 hover:text-amber-900 border border-slate-200 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors">
+                        <i data-lucide="network" class="w-3.5 h-3.5 text-amber-700"></i>
+                        <span>Eksport Cabang</span>
+                    </button>
                 </div>
 
                 <div>
@@ -1022,6 +1063,8 @@
         let activeGenderFilter = 'all';
         let activeMaritalFilter = 'all';
         let activeStateFilter = 'all';
+        let activeAnniversaryMonth = 'all';
+        let kinshipPairHighlightIds = new Set();
         let layoutPositions = new Map();
         let generationMap = new Map();
         let camera = { x: 0, y: 0, scale: 1 };
@@ -1722,7 +1765,7 @@
                 const raw = localStorage.getItem(STORAGE_KEY);
                 if (raw !== null) {
                     const parsed = JSON.parse(raw);
-                    if (Array.isArray(parsed)) {
+                    if (Array.isArray(parsed) && parsed.length > 0) {
                         members = parsed.map(normalizeMemberRecord);
                         repairBidirectionalRelationships();
                         return;
@@ -2448,6 +2491,12 @@
 
         function getHighlightedSet() {
             const related = new Set();
+            if (kinshipPairHighlightIds.size > 0) {
+                kinshipPairHighlightIds.forEach(id => {
+                    if (getMember(id)) related.add(id);
+                });
+                return related;
+            }
             if (!selectedMemberId || !getMember(selectedMemberId)) return related;
 
             related.add(selectedMemberId);
@@ -2511,8 +2560,10 @@
             emptyOverlay.classList.add('hidden');
 
             const hasBranchFocus = Boolean(branchFocusRootId && getMember(branchFocusRootId));
+            const hasKinshipPathFocus = kinshipPairHighlightIds.size > 0;
             const hasFocus = Boolean(selectedMemberId && getMember(selectedMemberId))
                 || hasBranchFocus
+                || hasKinshipPathFocus
                 || activeGenerationFilter !== null
                 || activeStatusFilter !== 'all'
                 || activeGenderFilter !== 'all'
@@ -2979,16 +3030,19 @@
             const annivBox = document.getElementById('monthlyAnniversaryBox');
             const annivList = document.getElementById('monthlyAnniversaryList');
             if (annivBox && annivList) {
+                const targetMonth = activeAnniversaryMonth === 'all'
+                    ? (new Date().getMonth() + 1)
+                    : parseInt(activeAnniversaryMonth, 10);
                 const allMonthItems = [];
                 members.forEach(m => {
-                    const notes = getCurrentMonthAnniversaryNotes(m);
+                    const notes = getMonthAnniversaryNotesForMember(m, targetMonth);
                     notes.forEach(n => {
                         allMonthItems.push({ memberId: m.id, name: m.name, note: n });
                     });
                 });
+                annivBox.classList.remove('hidden');
                 if (allMonthItems.length > 0) {
-                    annivBox.classList.remove('hidden');
-                    annivList.innerHTML = allMonthItems.slice(0, 5).map(item => `
+                    annivList.innerHTML = allMonthItems.slice(0, 6).map(item => `
                         <button type="button" data-anniv-member="${escapeHtml(item.memberId)}" class="anniv-jump-btn block w-full text-left hover:text-amber-950 font-medium truncate" title="${escapeHtml(item.name + ' — ' + item.note)}">
                             • <strong>${escapeHtml(item.name)}</strong>: ${escapeHtml(item.note)}
                         </button>
@@ -3004,18 +3058,152 @@
                         });
                     });
                 } else {
-                    annivBox.classList.add('hidden');
-                    annivList.innerHTML = '';
+                    annivList.innerHTML = `<p class="text-[10.5px] text-slate-500 italic">Tiada ulang tahun kelahiran atau perkahwinan direkodkan bagi bulan ini.</p>`;
+                }
+            }
+        }
+
+        function getMonthAnniversaryNotesForMember(member, targetMonth) {
+            if (!member || !targetMonth) return [];
+            const currentYear = new Date().getFullYear();
+            const notes = [];
+
+            if (member.birthDate) {
+                const bParts = String(member.birthDate).split('-');
+                if (bParts.length === 3) {
+                    const bMonth = parseInt(bParts[1], 10);
+                    const bYear = parseInt(bParts[0], 10);
+                    if (bMonth === targetMonth) {
+                        const ageNow = !Number.isNaN(bYear) ? Math.max(0, currentYear - bYear) : null;
+                        if (member.status === 'deceased') {
+                            notes.push(`Bulan kelahiran ${member.name} (${formatMalayDate(member.birthDate, false)}).`);
+                        } else {
+                            notes.push(`Ulang tahun kelahiran (${formatMalayDate(member.birthDate, false)})${ageNow !== null ? ` — ke-${ageNow} tahun` : ''}.`);
+                        }
+                    }
                 }
             }
 
+            (member.spouses || []).forEach(spId => {
+                const sp = getMember(spId);
+                const rec = (member.marriages && member.marriages[spId]) || (sp && sp.marriages && sp.marriages[member.id]) || {};
+                if (rec.marriageDate && !rec.divorceDate) {
+                    const mParts = String(rec.marriageDate).split('-');
+                    if (mParts.length === 3) {
+                        const mMonth = parseInt(mParts[1], 10);
+                        const mYear = parseInt(mParts[0], 10);
+                        if (mMonth === targetMonth) {
+                            const annivYears = !Number.isNaN(mYear) ? Math.max(0, currentYear - mYear) : null;
+                            notes.push(`Ulang tahun perkahwinan bersama ${sp ? sp.name : 'pasangan'} (${formatMalayDate(rec.marriageDate, false)})${annivYears !== null ? ` — ke-${annivYears} tahun` : ''}.`);
+                        }
+                    }
+                }
+            });
+
+            return notes;
+        }
+
+        function getCurrentMonthAnniversaryNotes(member) {
+            return getMonthAnniversaryNotesForMember(member, new Date().getMonth() + 1);
+        }
+
+        function getMemberCompletenessSummary(member) {
+            if (!member) return { text: '-', missing: [] };
+            const missing = [];
+            if (!member.birthDate) missing.push('tarikh lahir');
+            if (!member.birthPlace) missing.push('tempat asal');
+            if (!member.occupation) missing.push('pekerjaan');
+            const hasLink = (member.parents && member.parents.length > 0)
+                || (member.spouses && member.spouses.length > 0)
+                || members.some(ch => (ch.parents || []).includes(member.id));
+            if (!hasLink) missing.push('pautan keluarga');
+
+            if (missing.length === 0) {
+                return { text: 'Lengkap (100%)', missing };
+            }
+            const pct = Math.max(25, Math.round(((4 - missing.length) / 4) * 100));
+            return {
+                text: `${pct}% — Kurang: ${missing.join(', ')}`,
+                missing
+            };
+        }
+
+        function buildSingleMemberCardText(member) {
+            const gen = generationMap.get(member.id) || 1;
+            const statusTxt = member.status === 'deceased' ? getDeceasedHonorific(member.gender) : 'Masih Hidup';
+            const counts = getDescendantCounts(member.id);
+            const lines = [
+                'PROFIL INDIVIDU — WARISANKITA',
+                `Nama: ${member.name}${member.nickname ? ` ("${member.nickname}")` : ''}`,
+                `Generasi: ${gen} | Status: ${statusTxt}${member.isAdopted ? ' [Anak Angkat]' : ''}`,
+                `Jantina: ${member.gender === 'P' ? 'Perempuan' : 'Lelaki'} | Perkahwinan: ${member.status === 'deceased' ? 'Tidak berkaitan' : (member.maritalStatus || 'Bujang')}`,
+                `Tarikh Lahir: ${member.birthDate ? formatMalayDate(member.birthDate, false) : 'Belum direkodkan'}`,
+                `Tempat Asal: ${member.birthPlace || 'Belum direkodkan'}`,
+                `Pekerjaan: ${member.occupation || 'Belum direkodkan'}`,
+                `Keturunan: ${counts.direct} anak langsung • ${counts.total} keseluruhan`,
+                `Kisah / Nota: ${member.bio || 'Tiada catatan.'}`
+            ];
+            return lines.join('\n');
+        }
+
+        function buildBranchSummaryText(rootMember) {
+            const desc = getDescendantCounts(rootMember.id);
+            const branchIds = new Set([String(rootMember.id), ...Array.from(desc.ids)]);
+            (rootMember.spouses || []).forEach(sid => {
+                if (getMember(sid)) branchIds.add(String(sid));
+            });
+            const branchMembers = Array.from(branchIds)
+                .map(id => getMember(id))
+                .filter(Boolean)
+                .sort((a, b) => (generationMap.get(a.id) || 1) - (generationMap.get(b.id) || 1) || compareSiblingsOldestToYoungest(a, b));
+
+            const lines = [
+                `RINGKASAN CABANG KETURUNAN — ${rootMember.name.toUpperCase()}`,
+                `Dijana pada: ${new Date().toLocaleString('ms-MY')}`,
+                `Jumlah Keturunan: ${desc.direct} anak langsung • ${desc.total} keseluruhan (Termasuk pasangan/teras: ${branchMembers.length} ahli)`,
+                '============================================================'
+            ];
+            branchMembers.forEach((m, idx) => {
+                const g = generationMap.get(m.id) || 1;
+                const st = m.status === 'deceased' ? getDeceasedHonorific(m.gender) : 'Masih Hidup';
+                const tag = m.isAdopted ? ' [Anak Angkat]' : '';
+                lines.push(`${idx + 1}. [Gen ${g}] ${m.name}${tag} — ${st}${m.birthPlace ? ` (${m.birthPlace})` : ''}`);
+            });
+            return lines.join('\n');
+        }
+
+        function downloadTextFile(filename, content, toastMsg) {
+            const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(toastMsg);
+        }
+
+        function collectKinshipConnectionIds(memberA, memberB) {
+            const ids = new Set();
+            if (!memberA || !memberB) return ids;
+            ids.add(String(memberA.id));
+            ids.add(String(memberB.id));
+            (memberA.parents || []).forEach(pid => { if (getMember(pid)) ids.add(String(pid)); });
+            (memberB.parents || []).forEach(pid => { if (getMember(pid)) ids.add(String(pid)); });
+            (memberA.spouses || []).forEach(sid => { if (getMember(sid)) ids.add(String(sid)); });
+            (memberB.spouses || []).forEach(sid => { if (getMember(sid)) ids.add(String(sid)); });
+            return ids;
+        }
+
+        function renderGenerationBadges() {
             const badgesContainer = document.getElementById('generationBadges');
+            if (!badgesContainer) return;
             badgesContainer.innerHTML = '';
 
-            if (gens.length === 0) {
-                badgesContainer.innerHTML = `<p class="text-slate-400 italic">Belum ada generasi direkodkan.</p>`;
-                return;
-            }
+            const totalMembers = members.length;
+            const gens = Array.from(new Set(Array.from(generationMap.values()))).sort((a, b) => a - b);
 
             const allBtn = document.createElement('button');
             allBtn.type = 'button';
@@ -3841,16 +4029,10 @@
             document.getElementById('drawerOccupation').textContent = m.occupation || 'Belum direkodkan';
             document.getElementById('drawerBio').textContent = m.bio || 'Tiada catatan kisah atau kenangan buat masa ini.';
 
-            const updatedAtEl = document.getElementById('drawerUpdatedAt');
-            if (updatedAtEl) {
-                if (m.updatedAt) {
-                    const parsedDate = new Date(m.updatedAt);
-                    updatedAtEl.textContent = !isNaN(parsedDate.getTime())
-                        ? parsedDate.toLocaleString('ms-MY', { dateStyle: 'medium', timeStyle: 'short' })
-                        : m.updatedAt;
-                } else {
-                    updatedAtEl.textContent = 'Belum direkodkan';
-                }
+            const compEl = document.getElementById('drawerCompletenessInfo');
+            if (compEl) {
+                const comp = getMemberCompletenessSummary(m);
+                compEl.textContent = comp.text;
             }
 
             const marriageWrapper = document.getElementById('drawerMarriageWrapper');
@@ -4837,6 +5019,12 @@
             if (members.length > 0) fitTreeToScreen(false);
             if (cloudReady && supabaseClient) {
                 await loadFromCloud(false);
+                if (members.length === 0) {
+                    members = JSON.parse(JSON.stringify(DEFAULT_FAMILY_DATA)).map(normalizeMemberRecord);
+                    repairBidirectionalRelationships();
+                    saveToStorage(true);
+                    renderTree();
+                }
                 if (members.length > 0) fitTreeToScreen(false);
             }
             startPeriodicDatabaseSync();
@@ -4896,6 +5084,7 @@
             document.getElementById('clearHighlightBtn').addEventListener('click', () => {
                 selectedMemberId = null;
                 branchFocusRootId = null;
+                kinshipPairHighlightIds.clear();
                 activeGenerationFilter = null;
                 activeStatusFilter = 'all';
                 activeGenderFilter = 'all';
@@ -4910,6 +5099,39 @@
                 updateStatusFilterButtonsUI();
                 closeProfileDrawer();
                 renderTree();
+            });
+
+            document.getElementById('anniversaryMonthSelect')?.addEventListener('change', (e) => {
+                activeAnniversaryMonth = e.target.value || 'all';
+                updateStatisticsAndLegend();
+            });
+
+            document.getElementById('btnHighlightKinshipPath')?.addEventListener('click', () => {
+                const currentSel = selectedMemberId ? getMember(selectedMemberId) : null;
+                const targetSelVal = document.getElementById('drawerKinshipTargetSelect')?.value || '';
+                const otherSel = targetSelVal ? getMember(targetSelVal) : null;
+                if (!currentSel || !otherSel) {
+                    showToast('Pilih ahli sasaran pada Semak Jarak Hubungan terlebih dahulu.');
+                    return;
+                }
+                kinshipPairHighlightIds = collectKinshipConnectionIds(currentSel, otherSel);
+                branchFocusRootId = null;
+                renderTree();
+                showToast(`Menyorot laluan pertalian antara ${currentSel.name} dan ${otherSel.name}.`);
+            });
+
+            document.getElementById('btnExportMemberCard')?.addEventListener('click', () => {
+                const m = selectedMemberId ? getMember(selectedMemberId) : null;
+                if (!m) return;
+                const slug = m.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'profil';
+                downloadTextFile(`profil-${slug}.txt`, buildSingleMemberCardText(m), `Profil ${m.name} berjaya dieksport.`);
+            });
+
+            document.getElementById('btnExportBranchSummary')?.addEventListener('click', () => {
+                const m = selectedMemberId ? getMember(selectedMemberId) : null;
+                if (!m) return;
+                const slug = m.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cabang';
+                downloadTextFile(`cabang-${slug}.txt`, buildBranchSummaryText(m), `Ringkasan cabang ${m.name} berjaya dieksport.`);
             });
 
             document.getElementById('btnFocusBranchOnly')?.addEventListener('click', () => {
