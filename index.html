@@ -1964,26 +1964,6 @@
                 byGen.get(gen).push({ member: m, pos });
             });
 
-            // Kira pusat mendatar purata bagi anak-anak di bawah sesuatu unit agar blok keluarga lebih seimbang
-            const unitChildrenCenterX = new Map();
-            visibleMembers.forEach(m => {
-                const unit = getUnitMembers(m.id);
-                if (unit.length === 0) return;
-                const unitKey = unit.map(u => u.id).join('+');
-                if (unitChildrenCenterX.has(unitKey)) return;
-
-                const childIds = getUnitChildren(unit);
-                const childCenters = childIds
-                    .map(cid => layoutPositions.get(cid))
-                    .filter(Boolean)
-                    .map(cPos => cPos.x + CARD_W / 2);
-
-                if (childCenters.length > 0) {
-                    const avgCenter = childCenters.reduce((sum, val) => sum + val, 0) / childCenters.length;
-                    unitChildrenCenterX.set(unitKey, avgCenter);
-                }
-            });
-
             byGen.forEach(items => {
                 // Kekalkan urutan subpokok (tua ke muda dari kiri ke kanan) yang sudah disusun oleh placeSubtree
                 items.sort((a, b) => {
@@ -2011,118 +1991,68 @@
                     coupleGroups.push(pairGroup);
                 });
 
-                // Susun kumpulan pasangan/ahli supaya keluarga Ahmad Termidzi mengikut urutan usia & adik-beradik (tua ke muda)
-                const isAhmadTermidziGroup = (grp) => grp.some(entry => {
-                    const m = entry && entry.member;
-                    const n = ((m && m.name) || '').toLowerCase();
-                    const nick = ((m && m.nickname) || '').toLowerCase();
-                    return n.includes('ahmad termidzi') || nick.includes('ahmad termidzi');
-                });
-
-                const getGroupAgeKey = (grp) => {
-                    const ages = grp
-                        .map(entry => {
-                            const raw = entry && entry.member && entry.member.birthDate ? String(entry.member.birthDate).trim() : '';
-                            if (!raw) return null;
-                            const ts = Date.parse(`${raw}T00:00:00`);
-                            return Number.isNaN(ts) ? null : ts;
-                        })
-                        .filter(v => v !== null);
-                    if (ages.length === 0) return Number.POSITIVE_INFINITY;
-                    return Math.min(...ages);
-                };
-
                 coupleGroups.sort((groupA, groupB) => {
-                    const aIsTermidzi = isAhmadTermidziGroup(groupA);
-                    const bIsTermidzi = isAhmadTermidziGroup(groupB);
-
-                    // Jika salah satu ialah keluarga Ahmad Termidzi, letakkan mengikut susunan umur adik-beradik (tua ke muda)
-                    if (aIsTermidzi || bIsTermidzi) {
-                        const ageA = getGroupAgeKey(groupA);
-                        const ageB = getGroupAgeKey(groupB);
-                        if (ageA !== ageB) return ageA - ageB;
-                        const minXA = Math.min(...groupA.map(g => g.pos.x));
-                        const minXB = Math.min(...groupB.map(g => g.pos.x));
-                        return minXA - minXB;
-                    }
-
                     const minXA = Math.min(...groupA.map(g => g.pos.x));
                     const minXB = Math.min(...groupB.map(g => g.pos.x));
                     if (Math.abs(minXA - minXB) > 0.5) return minXA - minXB;
-                    return getGroupAgeKey(groupA) - getGroupAgeKey(groupB);
+                    return compareSiblingsOldestToYoungest(groupA[0].member, groupB[0].member);
                 });
 
-                // Susun kumpulan secara berurutan dari kiri ke kanan sambil menjarakkan blok dengan kemas
+                // Tempatkan blok keluarga Ahmad Termidzi terus bersebelahan blok Mohammad Azwani pada generasi yang sama
+                const isAzwaniGroup = (grp) => grp.some(g => {
+                    const n = `${g.member.name || ''} ${g.member.nickname || ''}`.toLowerCase();
+                    return n.includes('mohammad azwani') || n.includes('azwani');
+                });
+                const isTermidziGroup = (grp) => grp.some(g => {
+                    const n = `${g.member.name || ''} ${g.member.nickname || ''}`.toLowerCase();
+                    return n.includes('ahmad termidzi') || n.includes('termidzi');
+                });
+
+                const azwaniIdx = coupleGroups.findIndex(isAzwaniGroup);
+                const termidziIdx = coupleGroups.findIndex(isTermidziGroup);
+                if (azwaniIdx !== -1 && termidziIdx !== -1 && termidziIdx !== azwaniIdx + 1) {
+                    const [termidziGroup] = coupleGroups.splice(termidziIdx, 1);
+                    const nextAzwaniIdx = coupleGroups.findIndex(isAzwaniGroup);
+                    coupleGroups.splice(nextAzwaniIdx + 1, 0, termidziGroup);
+                }
+
                 let cursorX = 80;
                 coupleGroups.forEach((group, gIdx) => {
                     const groupW = group.length * CARD_W + (group.length - 1) * SPOUSE_GAP;
-                    const rawStartX = Math.min(...group.map(g => g.pos.x));
-
-                    // Semak jika kumpulan ini mempunyai anak terus di bawahnya untuk dijajarkan lebih rapat & berpusat
-                    const groupIds = new Set(group.map(g => g.member.id));
-                    const directChildCenters = visibleMembers
-                        .filter(m => (m.parents || []).some(pid => groupIds.has(pid)))
-                        .map(ch => layoutPositions.get(ch.id))
-                        .filter(Boolean)
-                        .map(cPos => cPos.x + CARD_W / 2);
-
-                    const groupUnitKey = group.map(g => g.member.id).join('+');
-                    const childCenter = directChildCenters.length > 0
-                        ? (directChildCenters.reduce((sum, v) => sum + v, 0) / directChildCenters.length)
-                        : unitChildrenCenterX.get(groupUnitKey);
-
-                    let desiredStartX = rawStartX;
-                    if (typeof childCenter === 'number') {
-                        const centeredStartX = childCenter - groupW / 2;
-                        const minAllowedX = gIdx === 0 ? 80 : cursorX + COUPLE_GROUP_GAP;
-                        if (isAhmadTermidziGroup(group)) {
-                            // Pastikan keluarga Ahmad Termidzi berada berdekatan pusat anaknya tanpa melanggar blok sebelumnya
-                            desiredStartX = Math.max(minAllowedX, centeredStartX);
-                        } else if (centeredStartX >= rawStartX - 64) {
-                            desiredStartX = Math.max(minAllowedX, centeredStartX);
-                        }
-                    }
-
                     const minAllowedX = gIdx === 0 ? 80 : cursorX + COUPLE_GROUP_GAP;
-                    const finalStartX = Math.max(minAllowedX, desiredStartX);
+                    const rawStartX = Math.min(...group.map(g => g.pos.x));
+                    const finalStartX = gIdx === 0
+                        ? Math.max(rawStartX, minAllowedX)
+                        : (isTermidziGroup(group) && isAzwaniGroup(coupleGroups[gIdx - 1])
+                            ? minAllowedX
+                            : Math.max(rawStartX, minAllowedX));
+                    const shiftX = finalStartX - rawStartX;
 
                     group.forEach((entry, idx) => {
-                        const nextX = finalStartX + idx * (CARD_W + SPOUSE_GAP);
-                        entry.pos.x = nextX;
+                        entry.pos.x = finalStartX + idx * (CARD_W + SPOUSE_GAP);
                         layoutPositions.set(entry.member.id, entry.pos);
                     });
 
-                    // Jika kumpulan mempunyai anak di bawahnya, selaraskan anak-anak supaya berpusat rapat di bawah pasangan
-                    if (directChildCenters.length > 0 && !isAhmadTermidziGroup(group)) {
-                        const updatedGroupCenter = finalStartX + groupW / 2;
-                        const currentChildAvg = directChildCenters.reduce((sum, v) => sum + v, 0) / directChildCenters.length;
-                        const shiftDelta = updatedGroupCenter - currentChildAvg;
-                        if (Math.abs(shiftDelta) > 1 && Math.abs(shiftDelta) < 220) {
-                            visibleMembers
-                                .filter(ch => (ch.parents || []).some(pid => groupIds.has(pid)))
-                                .forEach(ch => {
+                    if (Math.abs(shiftX) > 0.5) {
+                        const groupIdsForShift = new Set(group.map(g => g.member.id));
+                        const shiftQueue = [...groupIdsForShift];
+                        const shiftedIds = new Set(groupIdsForShift);
+
+                        while (shiftQueue.length > 0) {
+                            const parentId = shiftQueue.shift();
+                            members.forEach(ch => {
+                                if (shiftedIds.has(ch.id)) return;
+                                if (!visibleSet.has(ch.id)) return;
+                                if ((ch.parents || []).includes(parentId)) {
                                     const cPos = layoutPositions.get(ch.id);
                                     if (cPos) {
-                                        cPos.x = Math.max(80, cPos.x + shiftDelta);
+                                        cPos.x += shiftX;
                                         layoutPositions.set(ch.id, cPos);
                                     }
-                                });
-                        }
-                    } else if (directChildCenters.length > 0 && isAhmadTermidziGroup(group)) {
-                        // Tarik anak Ahmad Termidzi supaya berada rapat di bawah unit Ahmad Termidzi & pasangannya
-                        const updatedGroupCenter = finalStartX + groupW / 2;
-                        const currentChildAvg = directChildCenters.reduce((sum, v) => sum + v, 0) / directChildCenters.length;
-                        const shiftDelta = updatedGroupCenter - currentChildAvg;
-                        if (Math.abs(shiftDelta) > 1) {
-                            visibleMembers
-                                .filter(ch => (ch.parents || []).some(pid => groupIds.has(pid)))
-                                .forEach(ch => {
-                                    const cPos = layoutPositions.get(ch.id);
-                                    if (cPos) {
-                                        cPos.x = Math.max(80, cPos.x + shiftDelta);
-                                        layoutPositions.set(ch.id, cPos);
-                                    }
-                                });
+                                    shiftedIds.add(ch.id);
+                                    shiftQueue.push(ch.id);
+                                }
+                            });
                         }
                     }
 
@@ -2405,11 +2335,19 @@
                     return;
                 }
 
-                const availableGap = Math.max(24, endY - parentBottomY);
-                const midY = Math.min(
-                    endY - 14,
-                    Math.max(parentBottomY + 16, parentBottomY + availableGap * 0.45)
-                );
+                // Asingkan ketinggian garisan mendatar (midY) mengikut unit keluarga ibu bapa supaya tidak berkongsi garis sama
+                const familyKey = validParents
+                    .map(vp => vp.id)
+                    .sort()
+                    .join('+');
+                let familyHash = 0;
+                for (let i = 0; i < familyKey.length; i++) {
+                    familyHash = (familyHash * 31 + familyKey.charCodeAt(i)) % 100000;
+                }
+
+                const availableGap = Math.max(44, endY - parentBottomY);
+                const offsetRatio = 0.25 + ((familyHash % 5) * 0.12);
+                const midY = startY + Math.max(22, Math.min(availableGap - 18, availableGap * offsetRatio));
 
                 const d = `M ${startX} ${startY} L ${startX} ${midY} L ${endX} ${midY} L ${endX} ${endY}`;
                 const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
