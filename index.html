@@ -913,6 +913,9 @@
         let cloudSyncTimer = null;
         let autoIntervalTimer = null;
         let autoCountdownTimer = null;
+        let githubUpdateCheckTimer = null;
+        let lastKnownIndexSignature = '';
+        let hasPromptedRemoteIndexChange = false;
         let isSyncingCloud = false;
         let pendingCloudPush = false;
         let pendingCloudPull = false;
@@ -920,6 +923,7 @@
         let lastSyncedSnapshot = '';
 
         const AUTO_SYNC_INTERVAL_MS = 50000; // 50 saat untuk UPDATE dan refresh data dengan database
+        const GITHUB_INDEX_CHECK_INTERVAL_MS = 30000; // Semak perubahan index.html di GitHub setiap 30 saat
         let remainingSyncSeconds = Math.round(AUTO_SYNC_INTERVAL_MS / 1000);
 
         function serializeMembersForComparison(list) {
@@ -1386,6 +1390,81 @@
             }, 1000);
 
             document.addEventListener('visibilitychange', updateAutoSyncTimerDisplay);
+        }
+
+        // Menyemak sama ada fail index.html di pelayan / GitHub telah berubah semasa sesi aktif
+        function computeSimpleContentHash(text) {
+            let hash = 2166136261;
+            const str = String(text || '');
+            for (let i = 0; i < str.length; i++) {
+                hash ^= str.charCodeAt(i);
+                hash = Math.imul(hash, 16777619);
+            }
+            return (hash >>> 0).toString(16);
+        }
+
+        async function checkRemoteIndexHtmlUpdate(isInitialBaseline = false) {
+            try {
+                if (!window.location || !window.location.href || window.location.protocol === 'file:') {
+                    return;
+                }
+                const targetUrl = new URL(window.location.href);
+                targetUrl.searchParams.set('_vcheck', String(Date.now()));
+
+                const response = await fetch(targetUrl.toString(), {
+                    method: 'GET',
+                    cache: 'no-store',
+                    headers: {
+                        'Cache-Control': 'no-cache, no-store, must-revalidate',
+                        'Pragma': 'no-cache'
+                    }
+                });
+                if (!response || !response.ok) return;
+
+                const etag = response.headers.get('etag') || '';
+                const lastModified = response.headers.get('last-modified') || '';
+                const htmlText = await response.text();
+                const bodyHash = computeSimpleContentHash(htmlText);
+                const signature = `${etag}|${lastModified}|${bodyHash}`;
+
+                if (!lastKnownIndexSignature) {
+                    lastKnownIndexSignature = signature;
+                    return;
+                }
+
+                if (!isInitialBaseline && signature !== lastKnownIndexSignature) {
+                    lastKnownIndexSignature = signature;
+                    if (!hasPromptedRemoteIndexChange) {
+                        hasPromptedRemoteIndexChange = true;
+                        const versionModal = document.getElementById('versionRefreshModal');
+                        if (versionModal && versionModal.classList.contains('hidden')) {
+                            versionModal.classList.remove('hidden');
+                            lucide.createIcons();
+                            showToast('Versi baharu index.html dikesan. Sila refresh halaman.');
+                        }
+                    }
+                }
+            } catch (err) {
+                // Abaikan ralat rangkaian sementara supaya tidak mengganggu penggunaan kanvas
+            }
+        }
+
+        function startRemoteIndexHtmlWatcher() {
+            if (githubUpdateCheckTimer) {
+                clearInterval(githubUpdateCheckTimer);
+            }
+            checkRemoteIndexHtmlUpdate(true);
+            githubUpdateCheckTimer = setInterval(() => {
+                if (!document.hidden) {
+                    checkRemoteIndexHtmlUpdate(false);
+                }
+            }, GITHUB_INDEX_CHECK_INTERVAL_MS);
+
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) {
+                    checkRemoteIndexHtmlUpdate(false);
+                }
+            });
         }
 
         function loadFromStorage() {
@@ -1961,7 +2040,6 @@
             });
 
             byGen.forEach(items => {
-                // Kekalkan urutan subpokok (tua ke muda dari kiri ke kanan) yang sudah disusun oleh placeSubtree
                 items.sort((a, b) => {
                     if (Math.abs(a.pos.x - b.pos.x) > 0.5) return a.pos.x - b.pos.x;
                     return compareSiblingsOldestToYoungest(a.member, b.member);
@@ -1994,7 +2072,6 @@
                     return compareSiblingsOldestToYoungest(groupA[0].member, groupB[0].member);
                 });
 
-                // Tempatkan blok keluarga Ahmad Termidzi terus bersebelahan blok Mohammad Azwani pada generasi yang sama
                 const isAzwaniGroup = (grp) => grp.some(g => {
                     const n = `${g.member.name || ''} ${g.member.nickname || ''}`.toLowerCase();
                     return n.includes('mohammad azwani') || n.includes('azwani');
@@ -2251,8 +2328,6 @@
                 const endX = childPos.x + CARD_W / 2;
                 const endY = childPos.y;
                 const parentBottomY = Math.max(...validParents.map(vp => layoutPositions.get(vp.id).y)) + CARD_H;
-                const horizontalSpan = Math.abs(endX - startX);
-                const verticalSpan = Math.max(0, endY - parentBottomY);
                 const isPathHighlighted = Boolean(
                     selectedMemberId &&
                     highlightedSet.has(child.id) &&
@@ -2342,7 +2417,6 @@
                 }
 
                 const availableGap = Math.max(76, endY - parentBottomY);
-                // Letakkan garisan mendatar di kawasan tengah yang lega dan seragam untuk semua keluarga
                 const slotOffset = ((familyHash % 5) - 2) * 10;
                 const baseMidY = parentBottomY + availableGap * 0.5;
                 const midY = Math.max(
@@ -2363,7 +2437,6 @@
                 svg.appendChild(path);
             });
 
-            // Lukis lencana On-Page Connector (A, B, C...) di atas svg supaya boleh diklik
             connectorBadges.forEach(item => {
                 const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
                 g.setAttribute('class', `page-connector-badge ${item.dimmed ? 'dimmed' : ''}`);
@@ -2960,7 +3033,6 @@
             }
         }
 
-        // Menjana pilihan dropdown Bapa, Ibu & Pasangan daripada data ahli sedia ada serta medan perkahwinan
         function buildSpouseSelectRowElement(targetMemberId, selectedSpId = '') {
             const listEl = document.getElementById('editSpousesList');
             const row = document.createElement('div');
@@ -3297,7 +3369,6 @@
             });
 
             if (mode === 'edit' && targetMember) {
-                const previousPhoto = targetMember.photo || '';
                 targetMember.name = name;
                 targetMember.nickname = document.getElementById('inputNickname').value.trim();
                 targetMember.gender = gender;
@@ -3336,7 +3407,6 @@
                 )];
                 const previousSpouseIds = [...new Set((targetMember.spouses || []).map(String))];
 
-                // Buang hubungan pasangan lama yang sudah tidak dipilih
                 previousSpouseIds.forEach(oldSpId => {
                     if (!chosenSpouseIds.includes(oldSpId)) {
                         const oldSp = getMember(oldSpId);
@@ -3671,7 +3741,6 @@
             return dataUrl;
         }
 
-        // Mengemas kini pratonton gambar profil dan butang buang dalam borang ahli
         function updatePhotoPreviewBox() {
             const previewBox = document.getElementById('photoPreviewBox');
             const removeBtn = document.getElementById('removePhotoBtn');
@@ -3842,6 +3911,7 @@
                 await loadFromCloud(false);
             }
             startPeriodicDatabaseSync();
+            startRemoteIndexHtmlWatcher();
 
             const dataMenuBtn = document.getElementById('dataMenuBtn');
             const dataDropdown = document.getElementById('dataDropdown');
@@ -4023,7 +4093,7 @@
                 if (typeof fn === 'function') fn();
             });
 
-            // Mengurus popup mesej refresh kepada pengguna versi lama
+            // Mengurus popup mesej refresh kepada pengguna versi lama dan perubahan index.html
             const VERSION_POPUP_SEEN_KEY = `warisankita_refresh_notice_seen_v${APP_DATA_VERSION}`;
             const versionModal = document.getElementById('versionRefreshModal');
             const closeVersionModal = (markSeen = true) => {
