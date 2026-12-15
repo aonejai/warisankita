@@ -861,9 +861,12 @@
         let supabaseClient = null;
         let cloudReady = false;
         let cloudSyncTimer = null;
+        let autoIntervalTimer = null;
         let isSyncingCloud = false;
         let pendingCloudPush = false;
         let pendingCloudPull = false;
+
+        const AUTO_SYNC_INTERVAL_MS = 50000; // 50 saat untuk UPDATE dan refresh data dengan database
 
         // Memulakan sambungan SDK Supabase
         function initSupabaseClient() {
@@ -1309,87 +1312,110 @@
             return await loadFromCloudInternal(showFeedback);
         }
 
+        // Menarik rekod terkini daripada Supabase dan mengemas kini paparan salasilah
         async function loadFromCloudInternal(showFeedback = false) {
-            if (!cloudReady || !supabaseClient) return false;
+            if (!cloudReady || !supabaseClient) {
+                if (showFeedback) showToast('Mod sandaran lokal aktif.');
+                return false;
+            }
             try {
-                setCloudStatus('syncing', 'Memuatkan awan...');
-                const { data, error } = await supabaseClient
+                setCloudStatus('syncing', 'Menyegar...');
+                const { data: rows, error } = await supabaseClient
                     .from(SUPABASE_TABLE)
                     .select('id, payload')
                     .order('id', { ascending: true });
                 if (error) throw error;
 
-                if (Array.isArray(data)) {
-                    // Jika awan kosong tetapi kita ada data lokal yang belum dihantar, tolak data lokal ke awan dahulu
-                    if (data.length === 0) {
-                        if (members.length > 0) {
-                            await pushMembersToCloudInternal();
-                            if (showFeedback) showToast(`Data lokal (${members.length} rekod) telah dihantar ke awan.`);
-                            return true;
-                        }
-                        try {
-                            localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
-                        } catch (e) {}
-                        setCloudStatus('connected', 'Awan Aktif');
-                        renderTree();
-                        if (showFeedback) showToast('Jadual awan Supabase kosong.');
-                        return true;
-                    }
+                if (Array.isArray(rows) && rows.length > 0) {
+                    const cloudMembers = rows
+                        .map(r => {
+                            const raw = (r && r.payload && typeof r.payload === 'object')
+                                ? { ...r.payload, id: r.payload.id || r.id }
+                                : { id: r.id };
+                            return normalizeMemberRecord(raw);
+                        })
+                        .filter(m => Boolean(m && m.id));
 
-                    const aliasMap = new Map();
-                    const cloudMembers = data.map(row => {
-                        const p = (row.payload && typeof row.payload === 'object') ? { ...row.payload } : {};
-                        const oldPayloadId = p.id !== undefined && p.id !== null ? String(p.id) : '';
-                        const canonicalId = String(row.id);
-                        if (oldPayloadId && oldPayloadId !== canonicalId) {
-                            aliasMap.set(oldPayloadId, canonicalId);
-                        }
-                        p.id = canonicalId;
-                        return normalizeMemberRecord(p);
-                    });
-
-                    // Gabungkan rekod lokal yang belum sempat masuk ke awan supaya tiada data baharu terpadam
-                    const cloudIds = new Set(cloudMembers.map(cm => String(cm.id)));
-                    const localOnlyAdditions = members.filter(lm => {
-                        const lid = String(lm.id);
-                        const mappedLid = aliasMap.get(lid) || lid;
-                        return !cloudIds.has(mappedLid) && !cloudMembers.some(cm =>
-                            cm.name === lm.name &&
-                            (cm.birthDate || '') === (lm.birthDate || '') &&
-                            (cm.gender || '') === (lm.gender || '')
-                        );
-                    });
-
-                    members = [...cloudMembers, ...localOnlyAdditions];
-                    if (aliasMap.size > 0) {
-                        remapMemberReferences(aliasMap);
-                    }
+                    members = cloudMembers;
                     repairBidirectionalRelationships();
 
                     try {
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
-                    } catch (e) {}
-
-                    if (localOnlyAdditions.length > 0) {
-                        await pushMembersToCloudInternal();
+                    } catch (storageErr) {
+                        console.warn('Gagal menyegarkan cache localStorage:', storageErr);
                     }
 
-                    setCloudStatus('connected', 'Awan Aktif');
+                    if (selectedMemberId && !getMember(selectedMemberId)) {
+                        selectedMemberId = null;
+                        closeProfileDrawer();
+                    } else if (selectedMemberId) {
+                        const activeSelected = getMember(selectedMemberId);
+                        if (activeSelected) populateProfileDrawer(activeSelected);
+                    }
+
                     renderTree();
-                    if (members.length > 0) fitTreeToScreen(true);
-                    if (showFeedback) showToast(`Disegerakkan: ${members.length} rekod sedia.`);
+                    setCloudStatus('connected', 'Awan Aktif');
+                    if (showFeedback) {
+                        showToast(`Data awan disegarkan (${members.length} ahli).`);
+                    }
+                    return true;
+                }
+
+                // Jika jadual awan kosong tetapi terdapat rekod tempatan, selaraskan ke awan
+                if (members.length > 0) {
+                    await pushMembersToCloudInternal();
+                    if (showFeedback) {
+                        showToast('Data tempatan telah diselaraskan ke awan.');
+                    }
                     return true;
                 }
 
                 setCloudStatus('connected', 'Awan Aktif');
-                if (showFeedback) showToast('Jadual awan Supabase sedia & kosong.');
-                return false;
+                renderTree();
+                if (showFeedback) {
+                    showToast('Tiada rekod ditemui di awan.');
+                }
+                return true;
             } catch (err) {
-                console.warn('Gagal memuatkan dari Supabase:', err);
+                console.warn('Gagal memuatkan data dari Supabase:', err);
                 setCloudStatus('offline', 'Sandaran Lokal');
-                if (showFeedback) showToast('Tidak dapat menyambung ke awan. Menggunakan data lokal.');
+                if (showFeedback) {
+                    showToast(`Gagal segar data awan: ${err && err.message ? err.message : 'Semak sambungan'}`);
+                }
                 return false;
             }
+        }
+
+        // Menjalankan kitaran UPDATE (push) dan refresh (pull) data dengan pangkalan data setiap 50 saat
+        async function runPeriodicDatabaseUpdateAndRefresh() {
+            if (document.hidden) return;
+            if (!cloudReady || !supabaseClient) {
+                renderTree();
+                return;
+            }
+            if (isSyncingCloud) {
+                pendingCloudPush = true;
+                pendingCloudPull = true;
+                return;
+            }
+            isSyncingCloud = true;
+            try {
+                if (members.length > 0) {
+                    await pushMembersToCloudInternal();
+                }
+                await loadFromCloudInternal(false);
+            } finally {
+                isSyncingCloud = false;
+            }
+        }
+
+        function startPeriodicDatabaseSync() {
+            if (autoIntervalTimer) {
+                clearInterval(autoIntervalTimer);
+            }
+            autoIntervalTimer = setInterval(() => {
+                runPeriodicDatabaseUpdateAndRefresh();
+            }, AUTO_SYNC_INTERVAL_MS);
         }
 
         function loadFromStorage() {
@@ -3843,6 +3869,7 @@
 
             if (members.length > 0) fitTreeToScreen(false);
             await loadFromCloud(false);
+            startPeriodicDatabaseSync();
 
             const dataMenuBtn = document.getElementById('dataMenuBtn');
             const dataDropdown = document.getElementById('dataDropdown');
