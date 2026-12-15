@@ -1507,7 +1507,8 @@
                 } else {
                     listEl.innerHTML = entries.map(([addr, assignedRole]) => {
                         const assignedLabel = getRoleLabel(assignedRole);
-                        const customOwnerName = accessState.emailOwnerNames && accessState.emailOwnerNames[addr];
+                        const customOwnerName = (accessState.emailOwnerNames && accessState.emailOwnerNames[addr])
+                            || (addr === email && accessState.currentUserName ? accessState.currentUserName : '');
                         const ownerDisplay = customOwnerName
                             ? String(customOwnerName).trim()
                             : formatNameFromEmailAddress(addr);
