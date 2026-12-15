@@ -231,10 +231,18 @@
                 <button id="dataMenuBtn" type="button" class="px-3 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition-colors">
                     <i data-lucide="folder-cog" class="w-4 h-4 text-amber-300"></i>
                     <span class="hidden sm:inline">Urus Data</span>
+                    <span id="autoSyncTimerBadge" title="Undur masa UPDATE & refresh automatik ke pangkalan data" class="px-1.5 py-0.5 rounded-md bg-emerald-950/70 text-amber-200 border border-amber-300/30 font-mono text-[10.5px] tabular-nums">50s</span>
                     <i data-lucide="chevron-down" class="w-3.5 h-3.5 opacity-80"></i>
                 </button>
 
-                <div id="dataDropdown" class="hidden absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-50 text-sm">
+                <div id="dataDropdown" class="hidden absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-50 text-sm">
+                    <div class="px-4 py-2 bg-emerald-50/70 border-b border-slate-100 flex items-center justify-between text-[11px]">
+                        <span class="font-semibold text-emerald-950 flex items-center gap-1.5">
+                            <i data-lucide="timer" class="w-3.5 h-3.5 text-emerald-700"></i>
+                            <span>UPDATE & Refresh</span>
+                        </span>
+                        <span id="autoSyncDropdownTimer" class="font-mono font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200 tabular-nums">50s</span>
+                    </div>
                     <button id="addRootFounderBtn" type="button" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50 flex items-center gap-2.5 text-slate-700 hover:text-emerald-800">
                         <i data-lucide="user-plus" class="w-4 h-4 text-emerald-600"></i>
                         <span>Tambah Ahli Baru</span>
@@ -862,535 +870,356 @@
         let cloudReady = false;
         let cloudSyncTimer = null;
         let autoIntervalTimer = null;
+        let autoCountdownTimer = null;
         let isSyncingCloud = false;
         let pendingCloudPush = false;
         let pendingCloudPull = false;
 
         const AUTO_SYNC_INTERVAL_MS = 50000; // 50 saat untuk UPDATE dan refresh data dengan database
+        let remainingSyncSeconds = Math.round(AUTO_SYNC_INTERVAL_MS / 1000);
 
-        // Memulakan sambungan SDK Supabase
-        function initSupabaseClient() {
-            try {
-                if (window.supabase && typeof window.supabase.createClient === 'function') {
-                    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-                    cloudReady = true;
-                    setCloudStatus('connected', 'Awan Aktif');
-                } else {
-                    setCloudStatus('offline', 'Sandaran Lokal');
-                }
-            } catch (err) {
-                setCloudStatus('offline', 'Sandaran Lokal');
-            }
-        }
-
-        // Mengemas kini lencana status awan di bar atas
+        // Mengemas kini lencana status sambungan awan Supabase di bar atas
         function setCloudStatus(state, label) {
-            const badge = document.getElementById('cloudStatusBadge');
             const dot = document.getElementById('cloudStatusDot');
             const text = document.getElementById('cloudStatusText');
-            if (!badge || !dot || !text) return;
+            const badge = document.getElementById('cloudStatusBadge');
+            if (text && label) text.textContent = label;
+            if (!dot || !badge) return;
 
-            text.textContent = label;
+            dot.classList.remove('bg-emerald-500', 'bg-amber-400', 'bg-rose-500', 'animate-pulse');
+            badge.classList.remove('bg-emerald-50', 'text-emerald-800', 'border-emerald-200', 'bg-amber-50', 'text-amber-800', 'border-amber-200', 'bg-rose-50', 'text-rose-800', 'border-rose-200');
+
             if (state === 'connected') {
-                badge.className = 'hidden md:inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200';
-                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                dot.classList.add('bg-emerald-500');
+                badge.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
             } else if (state === 'syncing') {
-                badge.className = 'hidden md:inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200';
-                dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+                dot.classList.add('bg-amber-400', 'animate-pulse');
+                badge.classList.add('bg-amber-50', 'text-amber-800', 'border-amber-200');
             } else {
-                badge.className = 'hidden md:inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200';
-                dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+                dot.classList.add('bg-rose-500');
+                badge.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
             }
         }
 
-        // Menyeragamkan struktur data setiap rekod ahli keluarga
+        // Menyeragamkan struktur rekod ahli keluarga supaya selamat digunakan di kanvas dan awan
         function normalizeMemberRecord(raw) {
-            const gender = raw.gender === 'P' ? 'P' : 'L';
-            const status = raw.status === 'deceased' ? 'deceased' : 'alive';
-            const rawMarital = raw.maritalStatus || raw.marital_status || '';
-            const maritalStatus = MARITAL_STATUS_LIST.includes(rawMarital)
-                ? rawMarital
-                : (Array.isArray(raw.spouses) && raw.spouses.length > 0 ? 'Berkahwin' : 'Bujang');
+            const item = raw && typeof raw === 'object' ? raw : {};
+            const id = item.id !== undefined && item.id !== null && String(item.id).trim() !== ''
+                ? String(item.id).trim()
+                : ('m_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7));
+
+            const gender = item.gender === 'P' ? 'P' : 'L';
+            const status = item.status === 'deceased' ? 'deceased' : 'alive';
+            const rawMarital = typeof item.maritalStatus === 'string' && item.maritalStatus.trim()
+                ? item.maritalStatus.trim()
+                : 'Bujang';
+            const maritalStatus = MARITAL_STATUS_LIST.includes(rawMarital) ? rawMarital : 'Bujang';
+
+            const parents = Array.isArray(item.parents)
+                ? [...new Set(item.parents.map(pid => String(pid).trim()).filter(pid => pid && pid !== id))]
+                : [];
+
+            const spouses = Array.isArray(item.spouses)
+                ? [...new Set(item.spouses.map(sid => String(sid).trim()).filter(sid => sid && sid !== id))]
+                : [];
 
             const marriages = {};
-            if (raw.marriages && typeof raw.marriages === 'object') {
-                Object.keys(raw.marriages).forEach(spId => {
-                    const mObj = raw.marriages[spId] || {};
-                    marriages[String(spId)] = {
-                        marriageDate: mObj.marriageDate || null,
-                        divorceDate: mObj.divorceDate || null
+            if (item.marriages && typeof item.marriages === 'object') {
+                Object.entries(item.marriages).forEach(([spKey, rec]) => {
+                    const cleanKey = String(spKey).trim();
+                    if (!cleanKey || cleanKey === id) return;
+                    const entry = rec && typeof rec === 'object' ? rec : {};
+                    marriages[cleanKey] = {
+                        marriageDate: entry.marriageDate ? String(entry.marriageDate).slice(0, 10) : null,
+                        divorceDate: entry.divorceDate ? String(entry.divorceDate).slice(0, 10) : null
                     };
                 });
             }
 
             return {
-                id: String(raw.id || ('m_' + Math.random().toString(36).slice(2, 9))),
-                name: String(raw.name || 'Tanpa Nama').trim(),
-                nickname: String(raw.nickname || '').trim(),
+                id,
+                name: typeof item.name === 'string' && item.name.trim() ? item.name.trim() : 'Ahli Keluarga',
+                nickname: typeof item.nickname === 'string' ? item.nickname.trim() : '',
                 gender,
                 maritalStatus,
-                birthDate: raw.birthDate || null,
-                deathDate: status === 'deceased' ? (raw.deathDate || null) : null,
+                birthDate: item.birthDate ? String(item.birthDate).slice(0, 10) : null,
+                deathDate: status === 'deceased' && item.deathDate ? String(item.deathDate).slice(0, 10) : null,
                 status,
-                isAdopted: Boolean(raw.isAdopted),
-                birthState: String(raw.birthState || '').trim(),
-                birthDistrict: String(raw.birthDistrict || '').trim(),
-                birthPlace: String(raw.birthPlace || '').trim(),
-                occupation: String(raw.occupation || '').trim(),
-                photo: String(raw.photo || '').trim(),
-                bio: String(raw.bio || '').trim(),
-                parents: Array.isArray(raw.parents) ? [...new Set(raw.parents.map(String))] : [],
-                spouses: Array.isArray(raw.spouses) ? [...new Set(raw.spouses.map(String))] : [],
+                isAdopted: Boolean(item.isAdopted),
+                birthState: typeof item.birthState === 'string' ? item.birthState.trim() : '',
+                birthDistrict: typeof item.birthDistrict === 'string' ? item.birthDistrict.trim() : '',
+                birthPlace: typeof item.birthPlace === 'string' ? item.birthPlace.trim() : '',
+                occupation: typeof item.occupation === 'string' ? item.occupation.trim() : '',
+                photo: typeof item.photo === 'string' ? item.photo.trim() : '',
+                bio: typeof item.bio === 'string' ? item.bio.trim() : '',
+                parents,
+                spouses,
                 marriages,
-                collapsed: Boolean(raw.collapsed)
+                collapsed: Boolean(item.collapsed)
             };
         }
 
-        // Memetakan semula rujukan ID apabila ID baris berubah di awan
-        function remapMemberReferences(idMap) {
-            if (!idMap || idMap.size === 0) return;
-
-            const translateId = (rawId) => {
-                if (rawId === null || rawId === undefined) return '';
-                const key = String(rawId);
-                let current = key;
-                const seen = new Set();
-                while (idMap.has(current) && !seen.has(current)) {
-                    seen.add(current);
-                    current = String(idMap.get(current));
-                }
-                return current;
-            };
-
-            members.forEach(m => {
-                m.id = translateId(m.id);
-                if (Array.isArray(m.parents)) {
-                    m.parents = [...new Set(m.parents.map(translateId).filter(Boolean))];
-                }
-                if (Array.isArray(m.spouses)) {
-                    m.spouses = [...new Set(m.spouses.map(translateId).filter(Boolean))];
-                }
-                if (m.marriages && typeof m.marriages === 'object') {
-                    const nextMarriages = {};
-                    Object.keys(m.marriages).forEach(spKey => {
-                        const mappedSpKey = translateId(spKey);
-                        if (mappedSpKey) {
-                            nextMarriages[mappedSpKey] = { ...m.marriages[spKey] };
-                        }
-                    });
-                    m.marriages = nextMarriages;
-                }
-            });
-
-            if (selectedMemberId) {
-                selectedMemberId = translateId(selectedMemberId);
-            }
-        }
-
-        // Memelihara konsistensi hubungan dua hala (ibu bapa, pasangan, dan anak)
+        // Memastikan hubungan pasangan dan rekod perkahwinan selari dua hala antara ahli
         function repairBidirectionalRelationships() {
-            const validIds = new Set(members.map(m => String(m.id)));
+            const byId = new Map(members.map(m => [String(m.id), m]));
 
             members.forEach(m => {
-                const mId = String(m.id);
-                m.id = mId;
-
-                m.parents = [...new Set((m.parents || []).map(String))]
-                    .filter(pid => pid !== mId && validIds.has(pid));
-
-                m.spouses = [...new Set((m.spouses || []).map(String))]
-                    .filter(sid => sid !== mId && validIds.has(sid));
-
-                const cleanMarriages = {};
-                if (m.marriages && typeof m.marriages === 'object') {
-                    Object.keys(m.marriages).forEach(spKey => {
-                        const sId = String(spKey);
-                        if (validIds.has(sId) && sId !== mId) {
-                            cleanMarriages[sId] = { ...m.marriages[spKey] };
-                        }
-                    });
+                m.parents = [...new Set((m.parents || []).map(pid => String(pid)).filter(pid => pid !== String(m.id) && byId.has(pid)))];
+                m.spouses = [...new Set((m.spouses || []).map(sid => String(sid)).filter(sid => sid !== String(m.id) && byId.has(sid)))];
+                if (!m.marriages || typeof m.marriages !== 'object') {
+                    m.marriages = {};
                 }
-                m.marriages = cleanMarriages;
             });
 
             members.forEach(m => {
-                const mId = String(m.id);
                 (m.spouses || []).forEach(spId => {
-                    const sp = getMember(spId);
+                    const sp = byId.get(String(spId));
                     if (!sp) return;
-                    if (!sp.spouses.includes(mId)) {
-                        sp.spouses.push(mId);
+                    if (!sp.spouses.includes(String(m.id))) {
+                        sp.spouses.push(String(m.id));
                     }
-                    const recA = m.marriages[spId] || {};
-                    const recB = sp.marriages[mId] || {};
-                    const mergedMarriage = {
-                        marriageDate: recA.marriageDate || recB.marriageDate || null,
-                        divorceDate: recA.divorceDate || recB.divorceDate || null
+                    const recA = m.marriages[sp.id];
+                    const recB = sp.marriages[m.id];
+                    const merged = {
+                        marriageDate: (recA && recA.marriageDate) || (recB && recB.marriageDate) || null,
+                        divorceDate: (recA && recA.divorceDate) || (recB && recB.divorceDate) || null
                     };
-                    if (mergedMarriage.marriageDate || mergedMarriage.divorceDate) {
-                        m.marriages[spId] = { ...mergedMarriage };
-                        sp.marriages[mId] = { ...mergedMarriage };
+                    if (merged.marriageDate || merged.divorceDate) {
+                        m.marriages[sp.id] = { ...merged };
+                        sp.marriages[m.id] = { ...merged };
                     }
                 });
             });
-
-            members.forEach(child => {
-                const currentParents = [...new Set((child.parents || []).map(String).filter(pid => validIds.has(pid)))];
-                if (currentParents.length === 1) {
-                    const pObj = getMember(currentParents[0]);
-                    if (pObj && Array.isArray(pObj.spouses) && pObj.spouses.length > 0) {
-                        const activeSpouseId = pObj.spouses
-                            .map(String)
-                            .find(spId => {
-                                if (!getMember(spId) || currentParents.includes(spId)) return false;
-                                const recA = (pObj.marriages && pObj.marriages[spId]) || {};
-                                const spObj = getMember(spId);
-                                const recB = (spObj && spObj.marriages && spObj.marriages[pObj.id]) || {};
-                                return !recA.divorceDate && !recB.divorceDate;
-                            });
-                        if (activeSpouseId) {
-                            child.parents = [...currentParents, activeSpouseId];
-                        }
-                    }
-                }
-            });
-
-            members.forEach(child => {
-                const pIds = [...new Set((child.parents || []).map(String).filter(pid => validIds.has(pid)))];
-                if (pIds.length === 2) {
-                    const parentA = getMember(pIds[0]);
-                    const parentB = getMember(pIds[1]);
-                    if (parentA && parentB) {
-                        if (!parentA.spouses.includes(parentB.id)) {
-                            parentA.spouses.push(parentB.id);
-                        }
-                        if (!parentB.spouses.includes(parentA.id)) {
-                            parentB.spouses.push(parentA.id);
-                        }
-                    }
-                }
-            });
         }
 
-        // Menyimpan data secara tempatan dan menjadualkan penyelarasan ke awan
+        // Menjadualkan penyimpanan ke localStorage dan penyegerakan ke Supabase
         function saveToStorage() {
             try {
                 repairBidirectionalRelationships();
-                if (Array.isArray(members) && members.length > 0) {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
-                } else if (Array.isArray(members) && members.length === 0) {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
-                }
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
             } catch (err) {
                 console.warn('Gagal menyimpan ke localStorage:', err);
             }
-            scheduleCloudSync();
-        }
 
-        function scheduleCloudSync() {
-            if (!cloudReady || !supabaseClient) return;
-            pendingCloudPush = true;
-            if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
-            setCloudStatus('syncing', 'Menyimpan...');
-            cloudSyncTimer = setTimeout(() => {
-                runCloudSyncQueue();
-            }, 450);
-        }
-
-        // Mengurus giliran hantar dan tarik data awan supaya tidak bertindih atau menimpa data baharu
-        async function runCloudSyncQueue() {
-            if (!cloudReady || !supabaseClient || isSyncingCloud) return;
-            isSyncingCloud = true;
-            try {
-                while (pendingCloudPush || pendingCloudPull) {
-                    if (pendingCloudPush) {
-                        pendingCloudPush = false;
-                        await pushMembersToCloudInternal();
-                    } else if (pendingCloudPull) {
-                        pendingCloudPull = false;
-                        await loadFromCloudInternal(false);
-                    }
+            if (cloudReady && supabaseClient) {
+                if (cloudSyncTimer) {
+                    clearTimeout(cloudSyncTimer);
                 }
+                cloudSyncTimer = setTimeout(() => {
+                    pushMembersToCloud();
+                }, 400);
+            }
+        }
+
+        // Memulakan sambungan klien Supabase menggunakan URL dan kunci awam yang ditetapkan
+        function initSupabaseClient() {
+            try {
+                if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+                    cloudReady = false;
+                    setCloudStatus('offline', 'Sandaran Lokal');
+                    return null;
+                }
+                if (!SUPABASE_URL || !SUPABASE_KEY) {
+                    cloudReady = false;
+                    setCloudStatus('offline', 'Sandaran Lokal');
+                    return null;
+                }
+                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+                cloudReady = true;
+                setCloudStatus('connected', 'Awan Aktif');
+                return supabaseClient;
+            } catch (err) {
+                console.warn('Gagal memulakan klien Supabase:', err);
+                supabaseClient = null;
+                cloudReady = false;
+                setCloudStatus('offline', 'Sandaran Lokal');
+                return null;
+            }
+        }
+
+        // Menghantar rekod ahli terkini ke jadual Supabase (upsert)
+        async function pushMembersToCloudInternal() {
+            if (!cloudReady || !supabaseClient) return false;
+            repairBidirectionalRelationships();
+            const nowIso = new Date().toISOString();
+            const rows = members.map(m => ({
+                id: String(m.id),
+                payload: normalizeMemberRecord(m),
+                updated_at: nowIso
+            }));
+
+            if (rows.length === 0) {
+                return true;
+            }
+
+            const { error } = await supabaseClient
+                .from(SUPABASE_TABLE)
+                .upsert(rows, { onConflict: 'id' });
+
+            if (error) {
+                throw error;
+            }
+            return true;
+        }
+
+        async function pushMembersToCloud() {
+            if (!cloudReady || !supabaseClient) return false;
+            if (isSyncingCloud) {
+                pendingCloudPush = true;
+                return false;
+            }
+            isSyncingCloud = true;
+            updateAutoSyncTimerDisplay();
+            setCloudStatus('syncing', 'Menyimpan...');
+            try {
+                await pushMembersToCloudInternal();
+                setCloudStatus('connected', 'Awan Aktif');
+                return true;
+            } catch (err) {
+                console.warn('Gagal menyimpan data ke Supabase:', err);
+                setCloudStatus('offline', 'Sandaran Lokal');
+                return false;
             } finally {
                 isSyncingCloud = false;
+                updateAutoSyncTimerDisplay();
+                if (pendingCloudPush) {
+                    pendingCloudPush = false;
+                    pushMembersToCloud();
+                } else if (pendingCloudPull) {
+                    pendingCloudPull = false;
+                    loadFromCloudInternal(false);
+                }
             }
         }
 
-        // Menghantar dan menyelaraskan semua rekod ke jadual Supabase
-        async function pushMembersToCloud() {
-            pendingCloudPush = true;
-            await runCloudSyncQueue();
-        }
-
-        async function pushMembersToCloudInternal() {
-            if (!cloudReady || !supabaseClient) return;
-            try {
-                repairBidirectionalRelationships();
-                const snapshotMembers = members.map(m => normalizeMemberRecord(JSON.parse(JSON.stringify(m))));
-                setCloudStatus('syncing', 'Menyimpan ke awan...');
-
-                if (snapshotMembers.length === 0) {
-                    const { error: wipeErr } = await supabaseClient
-                        .from(SUPABASE_TABLE)
-                        .delete()
-                        .not('id', 'is', null);
-                    if (wipeErr) throw wipeErr;
-                    setCloudStatus('connected', 'Awan Aktif');
-                    renderTree();
-                    return;
-                }
-
-                const { data: existingRows, error: fetchErr } = await supabaseClient
-                    .from(SUPABASE_TABLE)
-                    .select('id, payload');
-                if (fetchErr) throw fetchErr;
-
-                const existingById = new Map();
-                const existingByPayloadId = new Map();
-                (existingRows || []).forEach(r => {
-                    existingById.set(String(r.id), r);
-                    if (r.payload && r.payload.id) {
-                        existingByPayloadId.set(String(r.payload.id), r);
-                    }
-                });
-
-                const idTranslationMap = new Map();
-                const keepRowIds = new Set();
-
-                for (const m of snapshotMembers) {
-                    const prevId = String(m.id);
-                    const matchedRow = existingById.get(prevId) || existingByPayloadId.get(prevId);
-                    const payloadObj = { ...m };
-
-                    if (matchedRow) {
-                        const rowIdStr = String(matchedRow.id);
-                        payloadObj.id = rowIdStr;
-                        const { error: updErr } = await supabaseClient
-                            .from(SUPABASE_TABLE)
-                            .update({ payload: payloadObj, updated_at: new Date().toISOString() })
-                            .eq('id', matchedRow.id);
-                        if (updErr) throw updErr;
-
-                        keepRowIds.add(rowIdStr);
-                        m.id = rowIdStr;
-                        if (prevId !== rowIdStr) {
-                            idTranslationMap.set(prevId, rowIdStr);
-                        }
-                    } else {
-                        const { data: insertedRow, error: insErr } = await supabaseClient
-                            .from(SUPABASE_TABLE)
-                            .insert([{ payload: payloadObj, updated_at: new Date().toISOString() }])
-                            .select('id')
-                            .single();
-                        if (insErr) throw insErr;
-
-                        const newRowId = String(insertedRow.id);
-                        keepRowIds.add(newRowId);
-                        m.id = newRowId;
-                        idTranslationMap.set(prevId, newRowId);
-                        await supabaseClient
-                            .from(SUPABASE_TABLE)
-                            .update({ payload: { ...m, id: newRowId } })
-                            .eq('id', insertedRow.id);
-                    }
-                }
-
-                if (idTranslationMap.size > 0) {
-                    const translatedList = snapshotMembers.map(item => ({ ...item }));
-                    const translateId = (rawId) => {
-                        if (rawId === null || rawId === undefined) return '';
-                        let current = String(rawId);
-                        const seen = new Set();
-                        while (idTranslationMap.has(current) && !seen.has(current)) {
-                            seen.add(current);
-                            current = String(idTranslationMap.get(current));
-                        }
-                        return current;
-                    };
-                    translatedList.forEach(item => {
-                        item.id = translateId(item.id);
-                        item.parents = [...new Set((item.parents || []).map(translateId).filter(Boolean))];
-                        item.spouses = [...new Set((item.spouses || []).map(translateId).filter(Boolean))];
-                        if (item.marriages && typeof item.marriages === 'object') {
-                            const nextM = {};
-                            Object.keys(item.marriages).forEach(k => {
-                                const nk = translateId(k);
-                                if (nk) nextM[nk] = { ...item.marriages[k] };
-                            });
-                            item.marriages = nextM;
-                        }
-                    });
-
-                    // Kemas kini ID pada objek `members` aktif jika masih sepadan dengan rekod semasa
-                    const activeByOldId = new Map(members.map(curr => [String(curr.id), curr]));
-                    translatedList.forEach(tItem => {
-                        const matchedLive = activeByOldId.get(tItem.id) || [...activeByOldId.values()].find(x => x.name === tItem.name && x.birthDate === tItem.birthDate);
-                        if (matchedLive) {
-                            matchedLive.id = tItem.id;
-                        }
-                    });
-                    repairBidirectionalRelationships();
-
-                    for (const tItem of translatedList) {
-                        await supabaseClient
-                            .from(SUPABASE_TABLE)
-                            .update({ payload: { ...tItem }, updated_at: new Date().toISOString() })
-                            .eq('id', tItem.id);
-                    }
-                    try {
-                        localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
-                    } catch (e) {}
-                }
-
-                for (const r of (existingRows || [])) {
-                    const rIdStr = String(r.id);
-                    if (!keepRowIds.has(rIdStr)) {
-                        const { error: delErr } = await supabaseClient
-                            .from(SUPABASE_TABLE)
-                            .delete()
-                            .eq('id', r.id);
-                        if (delErr) throw delErr;
-                    }
-                }
-
-                setCloudStatus('connected', 'Awan Aktif');
-                renderTree();
-            } catch (err) {
-                console.warn('Gagal menyegerak ke Supabase:', err);
-                setCloudStatus('offline', 'Sandaran Lokal');
-                showToast(`Ralat awan (data kekal di lokal): ${err && err.message ? err.message : 'Semak sambungan/RLS'}`);
-            }
-        }
-
-        // Memadam satu baris ahli daripada Supabase
+        // Memadam satu baris rekod ahli daripada jadual Supabase
         async function deleteMemberRowFromCloud(memberId) {
             if (!cloudReady || !supabaseClient || !memberId) return false;
             try {
-                const { error: directErr } = await supabaseClient
+                const { error } = await supabaseClient
                     .from(SUPABASE_TABLE)
                     .delete()
-                    .eq('id', memberId);
-                if (!directErr) return true;
-
-                const { data: rows, error: fetchErr } = await supabaseClient
-                    .from(SUPABASE_TABLE)
-                    .select('id, payload');
-                if (fetchErr) throw fetchErr;
-
-                const matchingRows = (rows || []).filter(r =>
-                    String(r.id) === String(memberId) ||
-                    (r.payload && String(r.payload.id) === String(memberId))
-                );
-
-                for (const r of matchingRows) {
-                    const { error: delErr } = await supabaseClient
-                        .from(SUPABASE_TABLE)
-                        .delete()
-                        .eq('id', r.id);
-                    if (delErr) throw delErr;
-                }
+                    .eq('id', String(memberId));
+                if (error) throw error;
                 return true;
             } catch (err) {
-                console.warn('Gagal memadam baris dari Supabase:', err);
+                console.warn('Gagal memadam baris rekod di Supabase:', err);
                 setCloudStatus('offline', 'Sandaran Lokal');
-                showToast(`Gagal padam di awan: ${err && err.message ? err.message : 'Semak RLS DELETE'}`);
                 return false;
             }
         }
 
-        // Memuatkan rekod daripada Supabase
-        async function loadFromCloud(showFeedback = false) {
-            if (!cloudReady || !supabaseClient) {
-                if (showFeedback) showToast('Mod sandaran lokal aktif.');
-                return false;
-            }
-            if (isSyncingCloud || pendingCloudPush) {
-                pendingCloudPull = true;
-                await runCloudSyncQueue();
-                return true;
-            }
-            return await loadFromCloudInternal(showFeedback);
-        }
-
-        // Menarik rekod terkini daripada Supabase dan mengemas kini paparan salasilah
+        // Memuat turun rekod daripada Supabase dan menyegarkan paparan pokok
         async function loadFromCloudInternal(showFeedback = false) {
             if (!cloudReady || !supabaseClient) {
-                if (showFeedback) showToast('Mod sandaran lokal aktif.');
+                if (showFeedback) {
+                    showToast('Sambungan awan tidak aktif.');
+                }
                 return false;
             }
+
+            setCloudStatus('syncing', 'Menyegerak...');
             try {
-                setCloudStatus('syncing', 'Menyegar...');
-                const { data: rows, error } = await supabaseClient
+                const { data, error } = await supabaseClient
                     .from(SUPABASE_TABLE)
-                    .select('id, payload')
-                    .order('id', { ascending: true });
-                if (error) throw error;
+                    .select('id, payload, updated_at');
 
-                if (Array.isArray(rows) && rows.length > 0) {
-                    const cloudMembers = rows
-                        .map(r => {
-                            const raw = (r && r.payload && typeof r.payload === 'object')
-                                ? { ...r.payload, id: r.payload.id || r.id }
-                                : { id: r.id };
-                            return normalizeMemberRecord(raw);
-                        })
-                        .filter(m => Boolean(m && m.id));
+                if (error) {
+                    throw error;
+                }
 
-                    members = cloudMembers;
+                if (Array.isArray(data) && data.length > 0) {
+                    const loaded = data.map(row => {
+                        const rawPayload = row && row.payload && typeof row.payload === 'object'
+                            ? { ...row.payload }
+                            : {};
+                        if (!rawPayload.id && row && row.id) {
+                            rawPayload.id = String(row.id);
+                        }
+                        return normalizeMemberRecord(rawPayload);
+                    });
+
+                    members = loaded;
                     repairBidirectionalRelationships();
 
                     try {
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
                     } catch (storageErr) {
-                        console.warn('Gagal menyegarkan cache localStorage:', storageErr);
-                    }
-
-                    if (selectedMemberId && !getMember(selectedMemberId)) {
-                        selectedMemberId = null;
-                        closeProfileDrawer();
-                    } else if (selectedMemberId) {
-                        const activeSelected = getMember(selectedMemberId);
-                        if (activeSelected) populateProfileDrawer(activeSelected);
+                        console.warn('Gagal menyimpan salinan tempatan:', storageErr);
                     }
 
                     renderTree();
-                    setCloudStatus('connected', 'Awan Aktif');
-                    if (showFeedback) {
-                        showToast(`Data awan disegarkan (${members.length} ahli).`);
+                    if (selectedMemberId) {
+                        const activeMember = getMember(selectedMemberId);
+                        if (activeMember) {
+                            populateProfileDrawer(activeMember);
+                        } else {
+                            selectedMemberId = null;
+                            closeProfileDrawer();
+                        }
                     }
-                    return true;
-                }
-
-                // Jika jadual awan kosong tetapi terdapat rekod tempatan, selaraskan ke awan
-                if (members.length > 0) {
-                    await pushMembersToCloudInternal();
-                    if (showFeedback) {
-                        showToast('Data tempatan telah diselaraskan ke awan.');
-                    }
-                    return true;
                 }
 
                 setCloudStatus('connected', 'Awan Aktif');
-                renderTree();
                 if (showFeedback) {
-                    showToast('Tiada rekod ditemui di awan.');
+                    showToast('Data awan berjaya disegerakkan.');
                 }
                 return true;
             } catch (err) {
-                console.warn('Gagal memuatkan data dari Supabase:', err);
+                console.warn('Gagal memuat data dari Supabase:', err);
                 setCloudStatus('offline', 'Sandaran Lokal');
                 if (showFeedback) {
-                    showToast(`Gagal segar data awan: ${err && err.message ? err.message : 'Semak sambungan'}`);
+                    showToast('Gagal menyegerak dengan awan. Menggunakan sandaran lokal.');
                 }
                 return false;
             }
         }
 
+        async function loadFromCloud(showFeedback = false) {
+            if (!cloudReady || !supabaseClient) {
+                if (showFeedback) {
+                    showToast('Sambungan awan tidak aktif.');
+                }
+                return false;
+            }
+            if (isSyncingCloud) {
+                pendingCloudPull = true;
+                return false;
+            }
+            isSyncingCloud = true;
+            updateAutoSyncTimerDisplay();
+            try {
+                return await loadFromCloudInternal(showFeedback);
+            } finally {
+                isSyncingCloud = false;
+                updateAutoSyncTimerDisplay();
+                if (pendingCloudPush) {
+                    pendingCloudPush = false;
+                    pushMembersToCloud();
+                } else if (pendingCloudPull) {
+                    pendingCloudPull = false;
+                    loadFromCloudInternal(false);
+                }
+            }
+        }
+
+        // Mengemas kini paparan undur masa timer pada butang dan menu Urus Data
+        function updateAutoSyncTimerDisplay() {
+            const label = isSyncingCloud
+                ? 'SYNC'
+                : (document.hidden ? 'PAUSED' : `${Math.max(0, remainingSyncSeconds)}s`);
+            const btnBadge = document.getElementById('autoSyncTimerBadge');
+            const dropBadge = document.getElementById('autoSyncDropdownTimer');
+            if (btnBadge) btnBadge.textContent = label;
+            if (dropBadge) dropBadge.textContent = label;
+        }
+
         // Menjalankan kitaran UPDATE (push) dan refresh (pull) data dengan pangkalan data setiap 50 saat
         async function runPeriodicDatabaseUpdateAndRefresh() {
+            remainingSyncSeconds = Math.round(AUTO_SYNC_INTERVAL_MS / 1000);
+            updateAutoSyncTimerDisplay();
             if (document.hidden) return;
             if (!cloudReady || !supabaseClient) {
-                renderTree();
                 return;
             }
             if (isSyncingCloud) {
@@ -1399,6 +1228,7 @@
                 return;
             }
             isSyncingCloud = true;
+            updateAutoSyncTimerDisplay();
             try {
                 if (members.length > 0) {
                     await pushMembersToCloudInternal();
@@ -1406,6 +1236,7 @@
                 await loadFromCloudInternal(false);
             } finally {
                 isSyncingCloud = false;
+                updateAutoSyncTimerDisplay();
             }
         }
 
@@ -1413,9 +1244,26 @@
             if (autoIntervalTimer) {
                 clearInterval(autoIntervalTimer);
             }
+            if (autoCountdownTimer) {
+                clearInterval(autoCountdownTimer);
+            }
+            remainingSyncSeconds = Math.round(AUTO_SYNC_INTERVAL_MS / 1000);
+            updateAutoSyncTimerDisplay();
+
+            autoCountdownTimer = setInterval(() => {
+                if (document.hidden || isSyncingCloud) {
+                    updateAutoSyncTimerDisplay();
+                    return;
+                }
+                remainingSyncSeconds = Math.max(0, remainingSyncSeconds - 1);
+                updateAutoSyncTimerDisplay();
+            }, 1000);
+
             autoIntervalTimer = setInterval(() => {
                 runPeriodicDatabaseUpdateAndRefresh();
             }, AUTO_SYNC_INTERVAL_MS);
+
+            document.addEventListener('visibilitychange', updateAutoSyncTimerDisplay);
         }
 
         function loadFromStorage() {
