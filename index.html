@@ -1406,7 +1406,12 @@
 
             const matchedRow = (existingRows || []).find(r => isRoleConfigRow(r));
             if (matchedRow && matchedRow.id !== undefined && matchedRow.id !== null) {
-                return matchedRow.id;
+                const rawId = matchedRow.id;
+                if (/^\d+$/.test(String(rawId))) {
+                    const numVal = Number(rawId);
+                    return Number.isSafeInteger(numVal) ? numVal : String(rawId);
+                }
+                return String(rawId);
             }
 
             const hasNumericIds = (existingRows || []).some(r =>
@@ -1428,36 +1433,58 @@
                 };
 
                 const targetRowId = await resolveRoleConfigRowId();
+                const isNumericTargetId = typeof targetRowId === 'number' || /^\d+$/.test(String(targetRowId));
 
-                // Cuba upsert dahulu, dan jika gagal (contohnya kerana kekangan RLS/key), cuba update kemudian insert
-                const { error: upsertErr } = await supabaseClient
-                    .from(SUPABASE_TABLE)
-                    .upsert(
-                        {
-                            id: targetRowId,
-                            payload: rolePayload,
-                            updated_at: rolePayload.updatedAt
-                        },
-                        { onConflict: 'id' }
-                    );
-                if (upsertErr) {
+                if (isNumericTargetId) {
+                    const numericId = typeof targetRowId === 'number' ? targetRowId : Number(targetRowId);
                     const { data: existingRows, error: selErr } = await supabaseClient
                         .from(SUPABASE_TABLE)
                         .select('id')
-                        .eq('id', targetRowId);
+                        .eq('id', numericId);
                     if (selErr) throw selErr;
 
                     if (Array.isArray(existingRows) && existingRows.length > 0) {
                         const { error: updErr } = await supabaseClient
                             .from(SUPABASE_TABLE)
                             .update({ payload: rolePayload, updated_at: rolePayload.updatedAt })
-                            .eq('id', targetRowId);
+                            .eq('id', numericId);
                         if (updErr) throw updErr;
                     } else {
                         const { error: insErr } = await supabaseClient
                             .from(SUPABASE_TABLE)
-                            .insert({ id: targetRowId, payload: rolePayload, updated_at: rolePayload.updatedAt });
+                            .insert({ id: numericId, payload: rolePayload, updated_at: rolePayload.updatedAt });
                         if (insErr) throw insErr;
+                    }
+                } else {
+                    const { error: upsertErr } = await supabaseClient
+                        .from(SUPABASE_TABLE)
+                        .upsert(
+                            {
+                                id: String(targetRowId),
+                                payload: rolePayload,
+                                updated_at: rolePayload.updatedAt
+                            },
+                            { onConflict: 'id' }
+                        );
+                    if (upsertErr) {
+                        const { data: existingRows, error: selErr } = await supabaseClient
+                            .from(SUPABASE_TABLE)
+                            .select('id')
+                            .eq('id', String(targetRowId));
+                        if (selErr) throw selErr;
+
+                        if (Array.isArray(existingRows) && existingRows.length > 0) {
+                            const { error: updErr } = await supabaseClient
+                                .from(SUPABASE_TABLE)
+                                .update({ payload: rolePayload, updated_at: rolePayload.updatedAt })
+                                .eq('id', String(targetRowId));
+                            if (updErr) throw updErr;
+                        } else {
+                            const { error: insErr } = await supabaseClient
+                                .from(SUPABASE_TABLE)
+                                .insert({ id: String(targetRowId), payload: rolePayload, updated_at: rolePayload.updatedAt });
+                            if (insErr) throw insErr;
+                        }
                     }
                 }
 
