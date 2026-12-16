@@ -926,10 +926,10 @@
                             </button>
                         </div>
                         <p class="text-[11px] text-slate-600">
-                            Hanya akaun <strong>Gmail (@gmail.com)</strong> dibenarkan untuk mengakses salasilah keluarga <strong>WarisanKita</strong>.
+                            Gunakan akaun Gmail atau alamat e-mel sah anda untuk mengakses salasilah keluarga <strong>WarisanKita</strong>.
                         </p>
                         <div class="flex items-center justify-between gap-2 pt-1 flex-wrap">
-                            <p class="text-[11px] text-slate-500">Akaun Gmail tanpa peranan khas akan bermula sebagai <strong>View Only</strong> selepas log masuk.</p>
+                            <p class="text-[11px] text-slate-500">Akaun tanpa peranan khas akan bermula sebagai <strong>View Only</strong> selepas log masuk.</p>
                             <button id="gmailSignOutBtn" type="button" class="hidden text-[11px] font-bold text-rose-600 hover:text-rose-700 underline cursor-pointer">
                                 Log Keluar
                             </button>
@@ -1004,6 +1004,7 @@
         const STORAGE_KEY = `warisankita_family_tree_v${APP_DATA_VERSION}`;
         const ACCESS_CONTROL_STORAGE_KEY = `warisankita_gmail_access_v${APP_DATA_VERSION}`;
         const ROLE_CONFIG_ROW_ID = 'warisankita_role_config_v2';
+        const ROLE_CONFIG_NUMERIC_ID = 9999999999002;
         const FIXED_SUPERADMIN_EMAIL = 'aonejai@gmail.com';
         const SUPABASE_URL = 'https://tdviutijtxnqhbbbxagx.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_pRPuAZouJr62A-lL-_5wwQ_xJxbrlGX';
@@ -1154,7 +1155,7 @@
 
         function isValidGmailFormat(email) {
             const norm = normalizeGmailAddress(email);
-            return /^[a-z0-9._%+-]+@gmail\.com$/.test(norm);
+            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(norm);
         }
 
         function normalizeRoleValue(val) {
@@ -1375,6 +1376,45 @@
             }
         }
 
+        function isRoleConfigPayload(payloadObj) {
+            if (!payloadObj || typeof payloadObj !== 'object') return false;
+            return Boolean(
+                payloadObj._isRoleConfig ||
+                payloadObj.roleAssignments ||
+                payloadObj.role_assignments ||
+                payloadObj.emailOwnerNames ||
+                payloadObj.email_owner_names
+            );
+        }
+
+        function isRoleConfigRow(rowObj) {
+            if (!rowObj || typeof rowObj !== 'object') return false;
+            const idStr = String(rowObj.id !== undefined && rowObj.id !== null ? rowObj.id : '');
+            if (idStr === ROLE_CONFIG_ROW_ID || idStr === String(ROLE_CONFIG_NUMERIC_ID)) {
+                return true;
+            }
+            return isRoleConfigPayload(rowObj.payload);
+        }
+
+        async function resolveRoleConfigRowId() {
+            const { data: existingRows, error: selErr } = await supabaseClient
+                .from(SUPABASE_TABLE)
+                .select('id, payload');
+            if (selErr) {
+                throw selErr;
+            }
+
+            const matchedRow = (existingRows || []).find(r => isRoleConfigRow(r));
+            if (matchedRow && matchedRow.id !== undefined && matchedRow.id !== null) {
+                return matchedRow.id;
+            }
+
+            const hasNumericIds = (existingRows || []).some(r =>
+                r && r.id !== undefined && r.id !== null && /^\d+$/.test(String(r.id))
+            );
+            return hasNumericIds ? ROLE_CONFIG_NUMERIC_ID : ROLE_CONFIG_ROW_ID;
+        }
+
         async function pushRoleConfigToCloud() {
             if (!cloudReady || !supabaseClient || !isSuperadminUser()) return false;
             try {
@@ -1387,13 +1427,14 @@
                     updatedAt: new Date().toISOString()
                 };
 
-                // Gunakan upsert terus supaya baris konfigurasi peranan sentiasa dikemas kini atau dicipta
-                // tanpa bergantung pada SELECT dahulu yang mungkin terhad mengikut polisi.
+                const targetRowId = await resolveRoleConfigRowId();
+
+                // Cuba upsert dahulu, dan jika gagal (contohnya kerana kekangan RLS/key), cuba update kemudian insert
                 const { error: upsertErr } = await supabaseClient
                     .from(SUPABASE_TABLE)
                     .upsert(
                         {
-                            id: ROLE_CONFIG_ROW_ID,
+                            id: targetRowId,
                             payload: rolePayload,
                             updated_at: rolePayload.updatedAt
                         },
@@ -1402,20 +1443,20 @@
                 if (upsertErr) {
                     const { data: existingRows, error: selErr } = await supabaseClient
                         .from(SUPABASE_TABLE)
-                        .select('id, payload')
-                        .eq('id', ROLE_CONFIG_ROW_ID);
+                        .select('id')
+                        .eq('id', targetRowId);
                     if (selErr) throw selErr;
 
                     if (Array.isArray(existingRows) && existingRows.length > 0) {
                         const { error: updErr } = await supabaseClient
                             .from(SUPABASE_TABLE)
                             .update({ payload: rolePayload, updated_at: rolePayload.updatedAt })
-                            .eq('id', ROLE_CONFIG_ROW_ID);
+                            .eq('id', targetRowId);
                         if (updErr) throw updErr;
                     } else {
                         const { error: insErr } = await supabaseClient
                             .from(SUPABASE_TABLE)
-                            .insert({ id: ROLE_CONFIG_ROW_ID, payload: rolePayload, updated_at: rolePayload.updatedAt });
+                            .insert({ id: targetRowId, payload: rolePayload, updated_at: rolePayload.updatedAt });
                         if (insErr) throw insErr;
                     }
                 }
@@ -1494,7 +1535,7 @@
                 saveAccessControlState();
                 refreshAccessRoleUI();
                 if (verifiedEmail) {
-                    showToast(`Akses ditolak: "${verifiedEmail}" bukan alamat Gmail (@gmail.com).`);
+                    showToast(`Akses ditolak: "${verifiedEmail}" bukan alamat e-mel yang sah.`);
                 }
                 return;
             }
@@ -2172,7 +2213,7 @@
             }
 
             const hasNewerSchemaRows = (existingRows || []).some(r => {
-                if (r && r.payload && r.payload._isRoleConfig) return false;
+                if (isRoleConfigRow(r)) return false;
                 const ver = Number(r && r.payload && r.payload._schemaVersion ? r.payload._schemaVersion : 1);
                 return ver > APP_DATA_VERSION;
             });
@@ -2183,7 +2224,7 @@
                 return false;
             }
 
-            const memberRowsOnly = (existingRows || []).filter(r => !(r && r.payload && r.payload._isRoleConfig));
+            const memberRowsOnly = (existingRows || []).filter(r => !isRoleConfigRow(r));
 
             const isBigIntColumn = memberRowsOnly.some(r => r && r.id !== null && r.id !== undefined && /^\d+$/.test(String(r.id))) ||
                 members.some(m => /^\d+$/.test(String(m.id)));
@@ -2398,18 +2439,12 @@
                 }
 
                 if (Array.isArray(data) && data.length > 0) {
-                    const roleConfigRows = data.filter(r => {
-                        const p = r && r.payload && typeof r.payload === 'object' ? r.payload : null;
-                        return Boolean(p && (p._isRoleConfig || p.roleAssignments || p.role_assignments));
-                    });
+                    const roleConfigRows = data.filter(r => isRoleConfigRow(r));
                     roleConfigRows
                         .sort((a, b) => String(a.updated_at || '').localeCompare(String(b.updated_at || '')))
                         .forEach(rcRow => applyRoleConfigPayload(rcRow.payload));
 
-                    const memberRows = data.filter(r => {
-                        const p = r && r.payload && typeof r.payload === 'object' ? r.payload : null;
-                        return !(p && (p._isRoleConfig || p.roleAssignments || p.role_assignments));
-                    });
+                    const memberRows = data.filter(r => !isRoleConfigRow(r));
                     if (memberRows.length > 0) {
                         const loaded = memberRows.map(row => {
                             const rawPayload = row && row.payload && typeof row.payload === 'object'
@@ -6310,7 +6345,7 @@
                 const inputEl = document.getElementById('gmailLoginInput');
                 const rawEmail = normalizeGmailAddress(inputEl ? inputEl.value : '');
                 if (rawEmail && !isValidGmailFormat(rawEmail)) {
-                    showToast('Sila gunakan alamat Gmail yang sah (@gmail.com) sahaja.');
+                    showToast('Sila masukkan alamat e-mel yang sah.');
                     return;
                 }
                 await startGoogleOAuthSignIn(rawEmail);
