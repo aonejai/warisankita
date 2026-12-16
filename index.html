@@ -917,7 +917,7 @@
                     </div>
 
                     <div class="space-y-2 pt-1">
-                        <label for="gmailLoginInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600">Alamat Gmail (Pilihan)</label>
+                        <label for="gmailLoginInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600">Alamat Gmail</label>
                         <div class="flex flex-col sm:flex-row gap-2">
                             <input id="gmailLoginInput" type="email" placeholder="nama@gmail.com" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-xs bg-white">
                             <button id="gmailSignInBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 transition-colors shrink-0 cursor-pointer">
@@ -926,10 +926,10 @@
                             </button>
                         </div>
                         <p class="text-[11px] text-slate-600">
-                            Gunakan akaun Gmail anda untuk mengakses salasilah keluarga <strong>WarisanKita</strong>.
+                            Hanya akaun <strong>Gmail (@gmail.com)</strong> dibenarkan untuk mengakses salasilah keluarga <strong>WarisanKita</strong>.
                         </p>
                         <div class="flex items-center justify-between gap-2 pt-1 flex-wrap">
-                            <p class="text-[11px] text-slate-500">Akaun ahli keluarga tanpa peranan khas akan bermula sebagai <strong>View Only</strong> selepas log masuk.</p>
+                            <p class="text-[11px] text-slate-500">Akaun Gmail tanpa peranan khas akan bermula sebagai <strong>View Only</strong> selepas log masuk.</p>
                             <button id="gmailSignOutBtn" type="button" class="hidden text-[11px] font-bold text-rose-600 hover:text-rose-700 underline cursor-pointer">
                                 Log Keluar
                             </button>
@@ -1154,7 +1154,7 @@
 
         function isValidGmailFormat(email) {
             const norm = normalizeGmailAddress(email);
-            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(norm);
+            return /^[a-z0-9._%+-]+@gmail\.com$/.test(norm);
         }
 
         function normalizeRoleValue(val) {
@@ -1486,15 +1486,18 @@
 
         function applyAuthenticatedGoogleUser(userObj) {
             const lockedSuper = normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL);
-            if (!userObj || !userObj.email) {
+            const verifiedEmail = normalizeGmailAddress(userObj && userObj.email ? userObj.email : '');
+            if (!userObj || !verifiedEmail || !isValidGmailFormat(verifiedEmail)) {
                 accessState.currentUserEmail = '';
                 accessState.currentUserName = '';
                 accessState.superadminVerified = false;
                 saveAccessControlState();
                 refreshAccessRoleUI();
+                if (verifiedEmail) {
+                    showToast(`Akses ditolak: "${verifiedEmail}" bukan alamat Gmail (@gmail.com).`);
+                }
                 return;
             }
-            const verifiedEmail = normalizeGmailAddress(userObj.email);
             const meta = (userObj.user_metadata && typeof userObj.user_metadata === 'object') ? userObj.user_metadata : {};
             const identityData = (Array.isArray(userObj.identities) && userObj.identities[0] && userObj.identities[0].identity_data && typeof userObj.identities[0].identity_data === 'object')
                 ? userObj.identities[0].identity_data
@@ -2021,31 +2024,34 @@
             }
 
             renderOnlineUsersForSuperadmin();
+            return canEdit;
+        }
 
-            const editActionIds = [
-                'addRootFounderBtn',
-                'emptyAddFirstBtn',
-                'clearAllDataBtn',
-                'btnAddChild',
-                'btnAddSpouse',
-                'btnAddParent',
-                'btnEditMember',
-                'drawerEditMarriageBtn',
-                'btnDeleteMember'
-            ];
-            editActionIds.forEach(id => {
-                const el = document.getElementById(id);
-                if (!el) return;
-                el.disabled = !canEdit;
-                el.classList.toggle('opacity-50', !canEdit);
-                el.classList.toggle('cursor-not-allowed', !canEdit);
-            });
-
-            const importInputs = ['importJsonInput', 'emptyImportInput', 'inputPhotoFile'];
-            importInputs.forEach(id => {
-                const inp = document.getElementById(id);
-                if (inp) inp.disabled = !canEdit;
-            });
+        async function fetchLatestRoleConfigFromCloud(forceRefresh = false) {
+            if (!cloudReady || !supabaseClient) return false;
+            try {
+                const { data, error } = await supabaseClient
+                    .from(SUPABASE_TABLE)
+                    .select('id, payload, updated_at');
+                if (error) throw error;
+                if (Array.isArray(data) && data.length > 0) {
+                    const roleConfigRows = data.filter(r => {
+                        const p = r && r.payload && typeof r.payload === 'object' ? r.payload : null;
+                        return Boolean(p && (p._isRoleConfig || p.roleAssignments || p.role_assignments));
+                    });
+                    roleConfigRows
+                        .sort((a, b) => String(a.updated_at || '').localeCompare(String(b.updated_at || '')))
+                        .forEach(rcRow => applyRoleConfigPayload(rcRow.payload));
+                    if (forceRefresh) {
+                        refreshAccessRoleUI();
+                        renderTree();
+                    }
+                    return true;
+                }
+            } catch (err) {
+                console.warn('Gagal menarik konfigurasi peranan terkini dari awan:', err);
+            }
+            return false;
         }
 
         function ensureEditPermission(actionDesc = 'mengubah rekod salasilah') {
@@ -2055,21 +2061,7 @@
         }
 
         async function openGmailAccessModal() {
-            if (cloudReady && supabaseClient) {
-                try {
-                    const { data } = await supabaseClient
-                        .from(SUPABASE_TABLE)
-                        .select('id, payload, updated_at');
-                    if (Array.isArray(data)) {
-                        data.forEach(r => {
-                            const p = r && r.payload && typeof r.payload === 'object' ? r.payload : null;
-                            if (p && (p._isRoleConfig || p.roleAssignments || p.role_assignments)) {
-                                applyRoleConfigPayload(p);
-                            }
-                        });
-                    }
-                } catch (_) {}
-            }
+            await fetchLatestRoleConfigFromCloud(false);
             refreshAccessRoleUI();
             const modal = document.getElementById('gmailAccessModal');
             if (modal) modal.classList.remove('hidden');
@@ -5922,6 +5914,7 @@
 
             if (members.length > 0) fitTreeToScreen(false);
             if (cloudReady && supabaseClient) {
+                await fetchLatestRoleConfigFromCloud(true);
                 await loadFromCloud(false);
                 if (members.length === 0 && canEditFamilyData()) {
                     members = JSON.parse(JSON.stringify(DEFAULT_FAMILY_DATA)).map(normalizeMemberRecord);
@@ -5939,6 +5932,22 @@
             }
             startPeriodicDatabaseSync();
             startRemoteIndexHtmlWatcher();
+
+            const recheckRoleOnResume = async () => {
+                if (!isAuthenticatedGmailSession()) return;
+                await fetchLatestRoleConfigFromCloud(true);
+            };
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) {
+                    recheckRoleOnResume();
+                }
+            });
+            window.addEventListener('pageshow', () => {
+                recheckRoleOnResume();
+            });
+            window.addEventListener('focus', () => {
+                recheckRoleOnResume();
+            });
 
             const safeOn = (id, eventName, handler) => {
                 const el = document.getElementById(id);
@@ -6300,7 +6309,11 @@
             safeOn('gmailSignInBtn', 'click', async () => {
                 const inputEl = document.getElementById('gmailLoginInput');
                 const rawEmail = normalizeGmailAddress(inputEl ? inputEl.value : '');
-                await startGoogleOAuthSignIn(isValidGmailFormat(rawEmail) ? rawEmail : '');
+                if (rawEmail && !isValidGmailFormat(rawEmail)) {
+                    showToast('Sila gunakan alamat Gmail yang sah (@gmail.com) sahaja.');
+                    return;
+                }
+                await startGoogleOAuthSignIn(rawEmail);
             });
 
             const performGmailSignOut = async () => {
