@@ -2259,9 +2259,12 @@
         function formatDbpTimeFromDate(dateObj, includeSeconds = true, includeDate = false) {
             const dt = dateObj instanceof Date ? dateObj : new Date(dateObj);
             if (Number.isNaN(dt.getTime())) return '';
-            const hours24 = dt.getHours();
-            const minutes = dt.getMinutes();
-            const seconds = dt.getSeconds();
+
+            // Tukar ke zon waktu tetap GMT+8 (Asia/Kuala_Lumpur) secara tepat
+            const gmt8Date = new Date(dt.getTime() + (8 * 60 + dt.getTimezoneOffset()) * 60000);
+            const hours24 = gmt8Date.getHours();
+            const minutes = gmt8Date.getMinutes();
+            const seconds = gmt8Date.getSeconds();
             const period = getDbpTimeSuffix(hours24, minutes);
 
             let hour12 = hours24 % 12;
@@ -2275,9 +2278,9 @@
                 : `${hStr}:${mStr} ${period}`;
 
             if (!includeDate) return timePart;
-            const day = String(dt.getDate()).padStart(2, '0');
-            const month = String(dt.getMonth() + 1).padStart(2, '0');
-            const year = dt.getFullYear();
+            const day = String(gmt8Date.getDate()).padStart(2, '0');
+            const month = String(gmt8Date.getMonth() + 1).padStart(2, '0');
+            const year = gmt8Date.getFullYear();
             return `${day}/${month}/${year}, ${timePart}`;
         }
 
