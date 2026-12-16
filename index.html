@@ -972,7 +972,12 @@
                                 <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                                 <span>Pengguna Sedang Online</span>
                             </p>
-                            <span id="superadminOnlineCountPill" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200">0 Online</span>
+                            <div class="flex items-center gap-1.5">
+                                <span id="superadminOnlineCountPill" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200">0 Online</span>
+                                <button id="refreshOnlineUsersBtn" type="button" title="Segerak semula senarai pengguna online realtime" class="p-1 rounded-lg bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 transition-colors cursor-pointer">
+                                    <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                                </button>
+                            </div>
                         </div>
                         <div id="onlineUsersList" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
                     </div>
@@ -1087,6 +1092,8 @@
         const COUPLE_GROUP_GAP = 64;
         const LEVEL_HEIGHT = 276;
         const COLLAPSE_BTN_OFFSET = 14;
+        const AUTO_SYNC_INTERVAL_MS = 50000;
+        const GITHUB_INDEX_CHECK_INTERVAL_MS = 10000;
 
         let members = [];
         let selectedMemberId = null;
@@ -1120,9 +1127,8 @@
         let presenceChannel = null;
         let onlineUsersMap = new Map();
         let presenceHeartbeatTimer = null;
-
-        const AUTO_SYNC_INTERVAL_MS = 50000;
-        const GITHUB_INDEX_CHECK_INTERVAL_MS = 10000;
+        let realtimeDbChannel = null;
+        let realtimeClockTickTimer = null;
         let remainingSyncSeconds = Math.round(AUTO_SYNC_INTERVAL_MS / 1000);
 
         let accessState = {
@@ -1149,6 +1155,14 @@
         function isValidGmailFormat(email) {
             const norm = normalizeGmailAddress(email);
             return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(norm);
+        }
+
+        function normalizeRoleValue(val) {
+            const clean = String(val || '').trim().toLowerCase();
+            if (clean === 'editor' || clean === 'edit') return 'editor';
+            if (clean === 'superadmin' || clean === 'super_admin' || clean === 'admin') return 'superadmin';
+            if (clean === 'view' || clean === 'view_only' || clean === 'view only' || clean === 'viewer') return 'view';
+            return 'view';
         }
 
         async function startGoogleOAuthSignIn(preferredEmail = '') {
@@ -1199,6 +1213,7 @@
                 email: cleanPreferredEmail,
                 user_metadata: { full_name: ownerName, name: ownerName }
             });
+            await startPresenceTracking();
             if (cloudReady && supabaseClient) {
                 await loadFromCloud(false);
                 if (cleanPreferredEmail === lockedSuper && isSuperadminUser()) {
@@ -1251,14 +1266,15 @@
             if (superEmail && email === superEmail) {
                 return accessState.superadminVerified ? 'superadmin' : 'view';
             }
-            const assigned = accessState.roleAssignments && accessState.roleAssignments[email];
+            const assigned = normalizeRoleValue(accessState.roleAssignments && accessState.roleAssignments[email]);
             if (assigned === 'editor' || assigned === 'superadmin') return assigned;
             return 'view';
         }
 
         function getRoleLabel(role) {
-            if (role === 'superadmin') return 'Superadmin';
-            if (role === 'editor') return 'Editor';
+            const normRole = normalizeRoleValue(role);
+            if (normRole === 'superadmin') return 'Superadmin';
+            if (normRole === 'editor') return 'Editor';
             return 'View Only';
         }
 
@@ -1329,8 +1345,8 @@
                             const cleanMap = {};
                             Object.keys(parsed.roleAssignments).forEach(k => {
                                 const nk = normalizeGmailAddress(k);
-                                const val = parsed.roleAssignments[k];
-                                if (nk && nk !== lockedSuper && (val === 'editor' || val === 'view' || val === 'superadmin')) {
+                                const val = normalizeRoleValue(parsed.roleAssignments[k]);
+                                if (nk && nk !== lockedSuper) {
                                     cleanMap[nk] = val;
                                 }
                             });
@@ -1384,23 +1400,33 @@
         }
 
         function applyRoleConfigPayload(payloadObj) {
-            if (!payloadObj || !payloadObj._isRoleConfig) return;
+            if (!payloadObj) return;
+            const isRoleCfg = Boolean(
+                payloadObj._isRoleConfig ||
+                payloadObj.roleAssignments ||
+                payloadObj.role_assignments ||
+                payloadObj.emailOwnerNames ||
+                payloadObj.email_owner_names
+            );
+            if (!isRoleCfg) return;
             const lockedSuper = normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL);
-            if (payloadObj.emailOwnerNames && typeof payloadObj.emailOwnerNames === 'object') {
-                Object.keys(payloadObj.emailOwnerNames).forEach(k => {
+            const ownersObj = payloadObj.emailOwnerNames || payloadObj.email_owner_names;
+            if (ownersObj && typeof ownersObj === 'object') {
+                Object.keys(ownersObj).forEach(k => {
                     const nk = normalizeGmailAddress(k);
-                    const val = String(payloadObj.emailOwnerNames[k] || '').trim();
+                    const val = String(ownersObj[k] || '').trim();
                     if (nk && val) {
                         accessState.emailOwnerNames[nk] = val;
                     }
                 });
             }
-            if (payloadObj.roleAssignments && typeof payloadObj.roleAssignments === 'object') {
+            const rolesObj = payloadObj.roleAssignments || payloadObj.role_assignments;
+            if (rolesObj && typeof rolesObj === 'object') {
                 const mergedRoles = { ...(accessState.roleAssignments || {}) };
-                Object.keys(payloadObj.roleAssignments).forEach(k => {
+                Object.keys(rolesObj).forEach(k => {
                     const nk = normalizeGmailAddress(k);
-                    const val = payloadObj.roleAssignments[k];
-                    if (nk && nk !== lockedSuper && (val === 'editor' || val === 'view' || val === 'superadmin')) {
+                    const val = normalizeRoleValue(rolesObj[k]);
+                    if (nk && nk !== lockedSuper) {
                         mergedRoles[nk] = val;
                     }
                 });
@@ -1509,7 +1535,18 @@
 
         function getPresenceKeyForCurrentUser() {
             const email = normalizeGmailAddress(accessState.currentUserEmail);
-            return email || `guest_${Math.random().toString(36).slice(2, 8)}`;
+            let tabSessionTag = '';
+            try {
+                const key = 'warisankita_tab_presence_sid';
+                tabSessionTag = sessionStorage.getItem(key) || '';
+                if (!tabSessionTag) {
+                    tabSessionTag = Math.random().toString(36).slice(2, 8);
+                    sessionStorage.setItem(key, tabSessionTag);
+                }
+            } catch (_) {
+                tabSessionTag = Math.random().toString(36).slice(2, 8);
+            }
+            return email ? `${email}__${tabSessionTag}` : `guest_${tabSessionTag}`;
         }
 
         function buildCurrentPresencePayload() {
@@ -1548,16 +1585,31 @@
             Object.keys(rawState || {}).forEach(key => {
                 const metas = Array.isArray(rawState[key]) ? rawState[key] : [];
                 metas.forEach(meta => {
-                    const email = normalizeGmailAddress(meta && meta.email ? meta.email : key);
+                    const email = normalizeGmailAddress(meta && meta.email ? meta.email : String(key).split('__')[0]);
                     if (!email) return;
-                    const role = (meta && meta.role) ? String(meta.role) : (email === normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL) ? 'superadmin' : 'view');
-                    nextMap.set(email, {
+                    const resolvedRole = (email === normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL))
+                        ? 'superadmin'
+                        : normalizeRoleValue(
+                            (accessState.roleAssignments && accessState.roleAssignments[email]) ||
+                            (meta && meta.role) ||
+                            'view'
+                        );
+                    const resolvedName = resolveOwnerDisplayName(
                         email,
-                        name: (meta && meta.name) ? String(meta.name).trim() : resolveOwnerDisplayName(email, ''),
-                        role,
-                        roleLabel: (meta && meta.roleLabel) ? String(meta.roleLabel) : getRoleLabel(role),
-                        lastActiveAt: (meta && meta.lastActiveAt) ? String(meta.lastActiveAt) : new Date().toISOString()
-                    });
+                        (meta && meta.name) ? String(meta.name).trim() : ''
+                    );
+                    const incomingIso = (meta && meta.lastActiveAt) ? String(meta.lastActiveAt) : new Date().toISOString();
+                    const prevEntry = nextMap.get(email);
+                    const isNewer = !prevEntry || String(incomingIso) >= String(prevEntry.lastActiveAt || '');
+                    if (isNewer) {
+                        nextMap.set(email, {
+                            email,
+                            name: resolvedName || email,
+                            role: resolvedRole,
+                            roleLabel: getRoleLabel(resolvedRole),
+                            lastActiveAt: incomingIso
+                        });
+                    }
                 });
             });
 
@@ -1572,12 +1624,55 @@
             renderOnlineUsersForSuperadmin();
         }
 
+        async function startRealtimeDatabaseSubscription() {
+            if (!cloudReady || !supabaseClient || typeof supabaseClient.channel !== 'function') {
+                return;
+            }
+            if (realtimeDbChannel) return;
+
+            try {
+                realtimeDbChannel = supabaseClient
+                    .channel('warisankita_db_realtime_v2')
+                    .on(
+                        'postgres_changes',
+                        { event: '*', schema: 'public', table: SUPABASE_TABLE },
+                        async (payload) => {
+                            const rowData = (payload && (payload.new || payload.old)) || null;
+                            const rowPayload = rowData && rowData.payload && typeof rowData.payload === 'object'
+                                ? rowData.payload
+                                : null;
+                            if (rowPayload && (rowPayload._isRoleConfig || rowPayload.roleAssignments || rowPayload.role_assignments)) {
+                                applyRoleConfigPayload(rowPayload);
+                                syncPresenceMapFromChannel();
+                                return;
+                            }
+                            if (!isSyncingCloud) {
+                                await loadFromCloud(false);
+                            }
+                        }
+                    )
+                    .subscribe();
+            } catch (err) {
+                console.warn('Gagal memulakan langganan Realtime pangkalan data:', err);
+            }
+        }
+
+        async function stopRealtimeDatabaseSubscription() {
+            if (realtimeDbChannel && supabaseClient && typeof supabaseClient.removeChannel === 'function') {
+                try {
+                    await supabaseClient.removeChannel(realtimeDbChannel);
+                } catch (_) {}
+            }
+            realtimeDbChannel = null;
+        }
+
         async function startPresenceTracking() {
             if (!isAuthenticatedGmailSession()) {
                 upsertLocalOnlineUserRecord();
                 return;
             }
             upsertLocalOnlineUserRecord();
+            await startRealtimeDatabaseSubscription();
 
             if (!cloudReady || !supabaseClient || typeof supabaseClient.channel !== 'function') {
                 return;
@@ -1619,13 +1714,29 @@
                 }
                 presenceHeartbeatTimer = setInterval(async () => {
                     if (!isAuthenticatedGmailSession()) return;
-                    upsertLocalOnlineUserRecord();
+                    const selfPayload = buildCurrentPresencePayload();
+                    if (selfPayload.email) {
+                        onlineUsersMap.set(selfPayload.email, selfPayload);
+                    }
                     if (presenceChannel && typeof presenceChannel.track === 'function') {
                         try {
-                            await presenceChannel.track(buildCurrentPresencePayload());
+                            await presenceChannel.track(selfPayload);
                         } catch (_) {}
                     }
-                }, 15000);
+                    if (isSuperadminUser()) {
+                        renderOnlineUsersForSuperadmin();
+                    }
+                }, 5000);
+
+                if (!realtimeClockTickTimer) {
+                    realtimeClockTickTimer = setInterval(() => {
+                        if (!isAuthenticatedGmailSession() || !isSuperadminUser()) return;
+                        const modalEl = document.getElementById('gmailAccessModal');
+                        if (modalEl && !modalEl.classList.contains('hidden')) {
+                            renderOnlineUsersForSuperadmin();
+                        }
+                    }, 1000);
+                }
             } catch (err) {
                 console.warn('Gagal memulakan penjejakan pengguna online:', err);
                 upsertLocalOnlineUserRecord();
@@ -1637,6 +1748,11 @@
                 clearInterval(presenceHeartbeatTimer);
                 presenceHeartbeatTimer = null;
             }
+            if (realtimeClockTickTimer) {
+                clearInterval(realtimeClockTickTimer);
+                realtimeClockTickTimer = null;
+            }
+            await stopRealtimeDatabaseSubscription();
             if (presenceChannel && supabaseClient && typeof supabaseClient.removeChannel === 'function') {
                 try {
                     if (typeof presenceChannel.untrack === 'function') {
@@ -1872,7 +1988,22 @@
             return false;
         }
 
-        function openGmailAccessModal() {
+        async function openGmailAccessModal() {
+            if (cloudReady && supabaseClient) {
+                try {
+                    const { data } = await supabaseClient
+                        .from(SUPABASE_TABLE)
+                        .select('id, payload, updated_at');
+                    if (Array.isArray(data)) {
+                        data.forEach(r => {
+                            const p = r && r.payload && typeof r.payload === 'object' ? r.payload : null;
+                            if (p && (p._isRoleConfig || p.roleAssignments || p.role_assignments)) {
+                                applyRoleConfigPayload(p);
+                            }
+                        });
+                    }
+                } catch (_) {}
+            }
             refreshAccessRoleUI();
             const modal = document.getElementById('gmailAccessModal');
             if (modal) modal.classList.remove('hidden');
@@ -2209,12 +2340,18 @@
                 }
 
                 if (Array.isArray(data) && data.length > 0) {
-                    const roleConfigRow = data.find(r => r && r.payload && r.payload._isRoleConfig);
-                    if (roleConfigRow && roleConfigRow.payload) {
-                        applyRoleConfigPayload(roleConfigRow.payload);
-                    }
+                    const roleConfigRows = data.filter(r => {
+                        const p = r && r.payload && typeof r.payload === 'object' ? r.payload : null;
+                        return Boolean(p && (p._isRoleConfig || p.roleAssignments || p.role_assignments));
+                    });
+                    roleConfigRows
+                        .sort((a, b) => String(a.updated_at || '').localeCompare(String(b.updated_at || '')))
+                        .forEach(rcRow => applyRoleConfigPayload(rcRow.payload));
 
-                    const memberRows = data.filter(r => !(r && r.payload && r.payload._isRoleConfig));
+                    const memberRows = data.filter(r => {
+                        const p = r && r.payload && typeof r.payload === 'object' ? r.payload : null;
+                        return !(p && (p._isRoleConfig || p.roleAssignments || p.role_assignments));
+                    });
                     if (memberRows.length > 0) {
                         const loaded = memberRows.map(row => {
                             const rawPayload = row && row.payload && typeof row.payload === 'object'
@@ -3098,10 +3235,9 @@
                 }
 
                 let childrenTotalW = 0;
-                const dynamicSiblingGap = SIBLING_GAP;
                 childIds.forEach((cid, idx) => {
                     childrenTotalW += measureSubtreeWidth(cid, nextTrail);
-                    if (idx < childIds.length - 1) childrenTotalW += dynamicSiblingGap;
+                    if (idx < childIds.length - 1) childrenTotalW += SIBLING_GAP;
                 });
 
                 const totalW = Math.max(ownWidth, childrenTotalW);
@@ -3129,10 +3265,9 @@
                 });
 
                 let childrenTotalW = 0;
-                const dynamicSiblingGap = SIBLING_GAP;
                 childIds.forEach((cid, idx) => {
                     childrenTotalW += measureSubtreeWidth(cid, nextTrail);
-                    if (idx < childIds.length - 1) childrenTotalW += dynamicSiblingGap;
+                    if (idx < childIds.length - 1) childrenTotalW += SIBLING_GAP;
                 });
 
                 const unitStartX = leftX + Math.max(0, (subtreeW - ownWidth) / 2);
@@ -3154,7 +3289,7 @@
                 childIds.forEach(cid => {
                     const cw = measureSubtreeWidth(cid, nextTrail);
                     placeSubtree(cid, cursorX, nextTrail);
-                    cursorX += cw + dynamicSiblingGap;
+                    cursorX += cw + SIBLING_GAP;
                 });
             }
 
@@ -3184,119 +3319,87 @@
                 }
             });
 
-            // Alihkan khusus seluruh unit keluarga Ahmad Termidzi ke sebelah Mohammad Azwani mengikut susunan adik-beradik
-            const findMemberByKeywords = (keywords) => {
-                return visibleMembers.find(m => {
-                    const hay = `${m.name || ''} ${m.nickname || ''}`.toLowerCase();
-                    return keywords.every(kw => hay.includes(kw));
-                }) || null;
-            };
-            const termidziMember = findMemberByKeywords(['ahmad', 'termidzi']) || findMemberByKeywords(['termidzi']);
-            const azwaniMember = findMemberByKeywords(['mohammad', 'azwani']) || findMemberByKeywords(['azwani']);
+            const byGen = new Map();
+            visibleMembers.forEach(m => {
+                const pos = layoutPositions.get(m.id);
+                if (!pos) return;
+                const gen = generationMap.get(m.id) || 1;
+                if (!byGen.has(gen)) byGen.set(gen, []);
+                byGen.get(gen).push({ member: m, pos });
+            });
 
-            if (termidziMember && layoutPositions.has(termidziMember.id)) {
-                const collectConnectedSpouseUnit = (startId) => {
-                    const unitSet = new Set([String(startId)]);
-                    const queue = [String(startId)];
-                    while (queue.length > 0) {
-                        const currId = queue.shift();
-                        const currObj = getMember(currId);
-                        if (!currObj) continue;
-                        (currObj.spouses || []).forEach(sid => {
-                            const spId = String(sid);
-                            if (!unitSet.has(spId) && visibleSet.has(spId) && layoutPositions.has(spId)) {
-                                unitSet.add(spId);
-                                queue.push(spId);
-                            }
-                        });
-                    }
-                    return unitSet;
-                };
+            byGen.forEach(items => {
+                items.sort((a, b) => {
+                    if (Math.abs(a.pos.x - b.pos.x) > 0.5) return a.pos.x - b.pos.x;
+                    return compareSiblingsOldestToYoungest(a.member, b.member);
+                });
+                const used = new Set();
+                const coupleGroups = [];
 
-                const collectDescendantsOnly = (rootUnitSet) => {
-                    const descSet = new Set();
-                    const queue = [...rootUnitSet];
-                    while (queue.length > 0) {
-                        const currId = queue.shift();
-                        members.forEach(ch => {
-                            const chId = String(ch.id);
-                            if (!visibleSet.has(chId) || rootUnitSet.has(chId) || descSet.has(chId)) return;
-                            if ((ch.parents || []).map(String).includes(currId) && layoutPositions.has(chId)) {
-                                descSet.add(chId);
-                                queue.push(chId);
-                                const chObj = getMember(chId);
-                                (chObj && chObj.spouses || []).forEach(sid => {
-                                    const spId = String(sid);
-                                    if (!rootUnitSet.has(spId) && !descSet.has(spId) && visibleSet.has(spId) && layoutPositions.has(spId)) {
-                                        descSet.add(spId);
-                                        queue.push(spId);
-                                    }
-                                });
-                            }
-                        });
-                    }
-                    return descSet;
-                };
+                items.forEach(item => {
+                    if (used.has(item.member.id)) return;
+                    const pairGroup = [item];
+                    used.add(item.member.id);
 
-                const shiftIdsSet = (idsSet, shiftX) => {
-                    idsSet.forEach(id => {
-                        const p = layoutPositions.get(id);
-                        if (p) {
-                            p.x += shiftX;
-                            layoutPositions.set(id, p);
+                    (item.member.spouses || []).forEach(spId => {
+                        if (used.has(spId)) return;
+                        const spEntry = items.find(x => x.member.id === spId);
+                        if (spEntry) {
+                            pairGroup.push(spEntry);
+                            used.add(spId);
                         }
                     });
-                };
 
-                const termidziUnitIds = collectConnectedSpouseUnit(termidziMember.id);
-                const termidziDescIds = collectDescendantsOnly(termidziUnitIds);
-                const termidziAllIds = new Set([...termidziUnitIds, ...termidziDescIds]);
-                const tMinX = Math.min(...Array.from(termidziAllIds).map(id => layoutPositions.get(id).x));
-                const tMaxX = Math.max(...Array.from(termidziAllIds).map(id => layoutPositions.get(id).x + CARD_W));
-                const tBlockWidth = tMaxX - tMinX;
+                    pairGroup.sort((a, b) => compareSpousePairMaleLeft(a.member, b.member));
+                    coupleGroups.push(pairGroup);
+                });
 
-                let targetMinX = tMinX;
-                if (azwaniMember && layoutPositions.has(azwaniMember.id) && !termidziAllIds.has(azwaniMember.id)) {
-                    const azwaniUnitIds = collectConnectedSpouseUnit(azwaniMember.id);
-                    const azwaniDescIds = collectDescendantsOnly(azwaniUnitIds);
-                    const azwaniAllIds = new Set([...azwaniUnitIds, ...azwaniDescIds]);
-                    const azwaniMaxX = Math.max(...Array.from(azwaniAllIds).map(id => layoutPositions.get(id).x + CARD_W));
-                    targetMinX = azwaniMaxX + COUPLE_GROUP_GAP;
-                }
+                coupleGroups.sort((groupA, groupB) => {
+                    const minXA = Math.min(...groupA.map(g => g.pos.x));
+                    const minXB = Math.min(...groupB.map(g => g.pos.x));
+                    if (Math.abs(minXA - minXB) > 0.5) return minXA - minXB;
+                    return compareSiblingsOldestToYoungest(groupA[0].member, groupB[0].member);
+                });
 
-                const deltaX = targetMinX - tMinX;
-                if (Math.abs(deltaX) > 0.5) {
-                    const newTMinX = tMinX + deltaX;
-                    const newTMaxX = newTMinX + tBlockWidth;
+                let cursorX = 80;
+                coupleGroups.forEach((group, gIdx) => {
+                    const groupW = group.length * CARD_W + (group.length - 1) * SPOUSE_GAP;
+                    const minAllowedX = gIdx === 0 ? 80 : cursorX + COUPLE_GROUP_GAP;
+                    const rawStartX = Math.min(...group.map(g => g.pos.x));
+                    const finalStartX = Math.max(rawStartX, minAllowedX);
+                    const shiftX = finalStartX - rawStartX;
 
-                    // Anjakkan mana-mana kad lain pada mana-mana generasi yang berada di sekitar laluan kedudukan baharu keluarga Ahmad Termidzi
-                    const processedMoveIds = new Set(termidziAllIds);
-                    visibleMembers.forEach(other => {
-                        if (processedMoveIds.has(other.id) || !layoutPositions.has(other.id)) return;
-                        const oPos = layoutPositions.get(other.id);
-                        const oMinX = oPos.x;
-                        const oMaxX = oPos.x + CARD_W;
-                        if (oMaxX > newTMinX - 24 && oMinX < newTMaxX + 24) {
-                            const pushAmount = (newTMaxX - oMinX) + COUPLE_GROUP_GAP;
-                            const otherUnit = collectConnectedSpouseUnit(other.id);
-                            const otherDesc = collectDescendantsOnly(otherUnit);
-                            const otherBlock = new Set([...otherUnit, ...otherDesc]);
-                            otherBlock.forEach(id => {
-                                if (!processedMoveIds.has(id)) {
-                                    processedMoveIds.add(id);
-                                    const p = layoutPositions.get(id);
-                                    if (p) {
-                                        p.x += pushAmount;
-                                        layoutPositions.set(id, p);
+                    group.forEach((entry, idx) => {
+                        entry.pos.x = finalStartX + idx * (CARD_W + SPOUSE_GAP);
+                        layoutPositions.set(entry.member.id, entry.pos);
+                    });
+
+                    if (Math.abs(shiftX) > 0.5) {
+                        const groupIdsForShift = new Set(group.map(g => g.member.id));
+                        const shiftQueue = [...groupIdsForShift];
+                        const shiftedIds = new Set(groupIdsForShift);
+
+                        while (shiftQueue.length > 0) {
+                            const parentId = shiftQueue.shift();
+                            members.forEach(ch => {
+                                if (shiftedIds.has(ch.id)) return;
+                                if (!visibleSet.has(ch.id)) return;
+                                if ((ch.parents || []).includes(parentId)) {
+                                    const cPos = layoutPositions.get(ch.id);
+                                    if (cPos) {
+                                        cPos.x += shiftX;
+                                        layoutPositions.set(ch.id, cPos);
                                     }
+                                    shiftedIds.add(ch.id);
+                                    shiftQueue.push(ch.id);
                                 }
                             });
                         }
-                    });
+                    }
 
-                    shiftIdsSet(termidziAllIds, deltaX);
-                }
-            }
+                    cursorX = finalStartX + groupW;
+                });
+            });
         }
 
         function getBranchFocusSet() {
@@ -3492,84 +3595,13 @@
                 });
             });
 
-            // Kenal pasti hubungan pasangan ibu bapa kepada Amirah untuk gaya connector huruf flowchart (contoh: A)
-            const coupleChildrenMap = new Map();
             members.forEach(child => {
-                if (!layoutPositions.has(child.id)) return;
-                const isAmirahRecord = String(child.name || '').toLowerCase().includes('amirah');
-                if (!isAmirahRecord) return;
-                const validParents = (child.parents || []).map(pid => getMember(pid)).filter(p => p && layoutPositions.has(p.id));
-                if (validParents.length >= 2) {
-                    const pPosA = layoutPositions.get(validParents[0].id);
-                    const pPosB = layoutPositions.get(validParents[1].id);
-                    const leftP = pPosA.x <= pPosB.x ? validParents[0] : validParents[1];
-                    const rightP = pPosA.x <= pPosB.x ? validParents[1] : validParents[0];
-                    const lPos = layoutPositions.get(leftP.id);
-                    const rPos = layoutPositions.get(rightP.id);
-                    const sameRow = Math.abs(lPos.y - rPos.y) < 10;
-                    const areSpouses = (leftP.spouses || []).includes(rightP.id);
-                    if (sameRow && areSpouses) {
-                        const pairKey = `${leftP.id}::${rightP.id}`;
-                        if (!coupleChildrenMap.has(pairKey)) {
-                            coupleChildrenMap.set(pairKey, {
-                                leftParent: leftP,
-                                rightParent: rightP,
-                                children: []
-                            });
-                        }
-                        coupleChildrenMap.get(pairKey).children.push(child);
-                    }
-                }
-            });
-
-            const letterConnectors = [];
-            let connectorIndex = 0;
-            coupleChildrenMap.forEach((groupObj, pairKey) => {
-                const lPos = layoutPositions.get(groupObj.leftParent.id);
-                const rPos = layoutPositions.get(groupObj.rightParent.id);
-                if (!lPos || !rPos) return;
-                const originX = (lPos.x + CARD_W + rPos.x) / 2;
-                const originY = lPos.y + CARD_H / 2 + 10;
-                const labelLetter = String.fromCharCode(65 + (connectorIndex % 26)) + (connectorIndex >= 26 ? Math.floor(connectorIndex / 26) : '');
-                connectorIndex++;
-
-                const sortedKids = [...groupObj.children].sort(compareSiblingsOldestToYoungest);
-                const targets = sortedKids.map(ch => {
-                    const cPos = layoutPositions.get(ch.id);
-                    return {
-                        child: ch,
-                        topX: cPos.x + CARD_W / 2,
-                        topY: cPos.y
-                    };
-                });
-
-                letterConnectors.push({
-                    pairKey,
-                    label: labelLetter,
-                    leftParent: groupObj.leftParent,
-                    rightParent: groupObj.rightParent,
-                    originX,
-                    originY,
-                    targets
-                });
-            });
-
-            const letterConnectedChildIds = new Set();
-            letterConnectors.forEach(lc => lc.targets.forEach(t => letterConnectedChildIds.add(t.child.id)));
-
-            // Kumpulkan anak-anak mengikut pasangan ibu bapa sebenar supaya setiap pasangan ibu bapa mempunyai cabang garisan terpisah
-            const childLinkEntries = [];
-            const parentPairGroups = new Map();
-
-            members.forEach(child => {
-                if (letterConnectedChildIds.has(child.id)) return;
                 const childPos = layoutPositions.get(child.id);
                 if (!childPos) return;
                 const validParents = (child.parents || []).map(pid => getMember(pid)).filter(p => p && layoutPositions.has(p.id));
                 if (validParents.length === 0) return;
 
                 let startX, startY;
-                let hasSpouseConnectorOrigin = false;
                 if (validParents.length >= 2) {
                     const pPosA = layoutPositions.get(validParents[0].id);
                     const pPosB = layoutPositions.get(validParents[1].id);
@@ -3578,12 +3610,9 @@
                     const sameRow = Math.abs(leftP.y - rightP.y) < 10;
                     const areSpouses = (validParents[0].spouses || []).includes(validParents[1].id);
                     const spouseGapX = rightP.x - (leftP.x + CARD_W);
-                    if (sameRow && areSpouses && spouseGapX >= -2 && spouseGapX < 262) {
-                        const connectorMidX = (leftP.x + CARD_W + rightP.x) / 2;
-                        const connectorMidY = leftP.y + CARD_H / 2;
-                        startX = connectorMidX;
-                        startY = connectorMidY + 10;
-                        hasSpouseConnectorOrigin = true;
+                    if (sameRow && areSpouses && spouseGapX >= -2 && spouseGapX < 260) {
+                        startX = (leftP.x + CARD_W + rightP.x) / 2;
+                        startY = leftP.y + CARD_H / 2 + 10;
                     } else {
                         const centerA = pPosA.x + CARD_W / 2;
                         const centerB = pPosB.x + CARD_W / 2;
@@ -3605,172 +3634,34 @@
                     validParents.some(vp => highlightedSet.has(vp.id))
                 );
 
-                // Kunci kumpulan garisan mesti mengikut set ibu bapa sebenar anak tersebut (termasuk pasangan) supaya anak daripada ibu bapa berbeza tidak berkongsi satu garisan melintang
-                const exactParentIds = [...new Set(validParents.map(vp => String(vp.id)))].sort();
-                const groupKey = exactParentIds.join('__');
-                const entry = {
-                    child,
-                    validParents,
-                    startX,
-                    startY,
-                    endX,
-                    endY,
-                    parentBottomY,
-                    hasSpouseConnectorOrigin,
-                    isPathHighlighted,
-                    midY: 0
-                };
-                childLinkEntries.push(entry);
-
-                if (!parentPairGroups.has(groupKey)) {
-                    parentPairGroups.set(groupKey, []);
-                }
-                parentPairGroups.get(groupKey).push(entry);
-            });
-
-            parentPairGroups.forEach((groupEntries, groupKey) => {
+                const familyKey = validParents
+                    .map(vp => vp.id)
+                    .sort()
+                    .join('+');
                 let familyHash = 0;
-                for (let i = 0; i < groupKey.length; i++) {
-                    familyHash = (familyHash * 31 + groupKey.charCodeAt(i)) % 100000;
+                for (let i = 0; i < familyKey.length; i++) {
+                    familyHash = (familyHash * 31 + familyKey.charCodeAt(i)) % 100000;
                 }
-                const minParentBottomY = Math.min(...groupEntries.map(e => e.parentBottomY));
-                const minChildTopY = Math.min(...groupEntries.map(e => e.endY));
-                const anySpouseOrigin = groupEntries.some(e => e.hasSpouseConnectorOrigin);
-                const availableGap = Math.max(88, minChildTopY - minParentBottomY);
-                const pairSpreadIndex = ((familyHash % 7) - 3);
-                const minSafeY = minParentBottomY + 28;
-                const maxSafeY = minChildTopY - 28;
-                const rawMidY = anySpouseOrigin
-                    ? (minParentBottomY + availableGap * 0.30 + pairSpreadIndex * 14)
-                    : (minParentBottomY + availableGap * 0.50 + pairSpreadIndex * 12);
-                const sharedGroupMidY = Math.round(Math.max(minSafeY, Math.min(maxSafeY, rawMidY)));
 
-                groupEntries.forEach(entry => {
-                    const entryMinY = entry.parentBottomY + 28;
-                    const entryMaxY = entry.endY - 28;
-                    entry.midY = Math.max(entryMinY, Math.min(entryMaxY, sharedGroupMidY));
-                });
-            });
+                const availableGap = Math.max(76, endY - parentBottomY);
+                const slotOffset = ((familyHash % 5) - 2) * 10;
+                const baseMidY = parentBottomY + availableGap * 0.5;
+                const midY = Math.max(
+                    parentBottomY + 54,
+                    Math.min(endY - 54, baseMidY + slotOffset)
+                );
 
-            // Lukis garisan lurus dari titik pangkal pasangan/ibu-bapa ke paras midY pasangan tersebut, kemudian melintang khusus untuk anak pasangan itu sahaja
-            childLinkEntries.forEach(entry => {
-                const d = `M ${entry.startX} ${entry.startY} L ${entry.startX} ${entry.midY} L ${entry.endX} ${entry.midY} L ${entry.endX} ${entry.endY}`;
+                const d = `M ${startX} ${startY} L ${startX} ${midY} L ${endX} ${midY} L ${endX} ${endY}`;
                 const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
                 path.setAttribute('d', d);
 
                 let cls = 'tree-link';
-                if (entry.child.isAdopted) cls += ' adopted-link';
-                if (entry.isPathHighlighted) cls += ' highlighted';
+                if (child.isAdopted) cls += ' adopted-link';
+                if (isPathHighlighted) cls += ' highlighted';
                 else if (hasFocus) cls += ' dimmed';
 
                 path.setAttribute('class', cls);
                 svg.appendChild(path);
-            });
-
-            // Lukis connector berlabel huruf (A) di bawah pasangan ibu bapa dan di atas kad anak Amirah
-            letterConnectors.forEach(lc => {
-                const isParentHighlighted = Boolean(
-                    (selectedMemberId || hasBranchFocus) &&
-                    highlightedSet.has(lc.leftParent.id) &&
-                    highlightedSet.has(lc.rightParent.id)
-                );
-                const parentBadgeY = lc.originY + 38;
-                const badgeR = 13;
-
-                const parentStub = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-                parentStub.setAttribute('x1', lc.originX);
-                parentStub.setAttribute('y1', lc.originY);
-                parentStub.setAttribute('x2', lc.originX);
-                parentStub.setAttribute('y2', parentBadgeY - badgeR);
-                parentStub.setAttribute('stroke', '#d97706');
-                parentStub.setAttribute('stroke-width', '2.5');
-                if (hasFocus && !isParentHighlighted) parentStub.setAttribute('opacity', '0.25');
-                svg.appendChild(parentStub);
-
-                const pBadge = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-                pBadge.style.pointerEvents = 'auto';
-                pBadge.style.cursor = 'pointer';
-                if (hasFocus && !isParentHighlighted) pBadge.setAttribute('opacity', '0.35');
-
-                const pCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-                pCircle.setAttribute('cx', lc.originX);
-                pCircle.setAttribute('cy', parentBadgeY);
-                pCircle.setAttribute('r', badgeR);
-                pCircle.setAttribute('fill', '#fffbeb');
-                pCircle.setAttribute('stroke', '#d97706');
-                pCircle.setAttribute('stroke-width', '2.2');
-                pBadge.appendChild(pCircle);
-
-                const pText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-                pText.setAttribute('x', lc.originX);
-                pText.setAttribute('y', parentBadgeY + 4);
-                pText.setAttribute('text-anchor', 'middle');
-                pText.setAttribute('font-size', '11.5');
-                pText.setAttribute('font-weight', '700');
-                pText.setAttribute('fill', '#92400e');
-                pText.textContent = lc.label;
-                pBadge.appendChild(pText);
-
-                pBadge.addEventListener('click', (ev) => {
-                    ev.stopPropagation();
-                    if (lc.targets.length > 0) {
-                        const firstChild = lc.targets[0].child;
-                        selectMember(firstChild.id, true);
-                        showToast(`Connector ${lc.label}: Menuju ke ${firstChild.name}`);
-                    }
-                });
-                svg.appendChild(pBadge);
-
-                lc.targets.forEach(t => {
-                    const isChildHighlighted = Boolean(
-                        (selectedMemberId || hasBranchFocus) &&
-                        highlightedSet.has(t.child.id) &&
-                        isParentHighlighted
-                    );
-                    const childBadgeY = t.topY - 34;
-
-                    const cStub = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-                    cStub.setAttribute('x1', t.topX);
-                    cStub.setAttribute('y1', childBadgeY + badgeR);
-                    cStub.setAttribute('x2', t.topX);
-                    cStub.setAttribute('y2', t.topY);
-                    cStub.setAttribute('stroke', t.child.isAdopted ? '#0284c7' : '#d97706');
-                    cStub.setAttribute('stroke-width', '2.4');
-                    if (t.child.isAdopted) cStub.setAttribute('stroke-dasharray', '4 3');
-                    if (hasFocus && !isChildHighlighted) cStub.setAttribute('opacity', '0.25');
-                    svg.appendChild(cStub);
-
-                    const cBadge = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-                    cBadge.style.pointerEvents = 'auto';
-                    cBadge.style.cursor = 'pointer';
-                    if (hasFocus && !isChildHighlighted) cBadge.setAttribute('opacity', '0.35');
-
-                    const cCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-                    cCircle.setAttribute('cx', t.topX);
-                    cCircle.setAttribute('cy', childBadgeY);
-                    cCircle.setAttribute('r', badgeR);
-                    cCircle.setAttribute('fill', '#fffbeb');
-                    cCircle.setAttribute('stroke', '#d97706');
-                    cCircle.setAttribute('stroke-width', '2.2');
-                    cBadge.appendChild(cCircle);
-
-                    const cText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-                    cText.setAttribute('x', t.topX);
-                    cText.setAttribute('y', childBadgeY + 4);
-                    cText.setAttribute('text-anchor', 'middle');
-                    cText.setAttribute('font-size', '11.5');
-                    cText.setAttribute('font-weight', '700');
-                    cText.setAttribute('fill', '#92400e');
-                    cText.textContent = lc.label;
-                    cBadge.appendChild(cText);
-
-                    cBadge.addEventListener('click', (ev) => {
-                        ev.stopPropagation();
-                        focusCameraOnMember(lc.leftParent.id);
-                        showToast(`Connector ${lc.label}: Ibu bapa ialah ${lc.leftParent.name} & ${lc.rightParent.name}`);
-                    });
-                    svg.appendChild(cBadge);
-                });
             });
 
             layoutPositions.forEach((pos, memberId) => {
@@ -4751,7 +4642,7 @@
             const svgSourceEl = document.getElementById('connectionsSvg');
             const clonedSvgInner = svgSourceEl ? svgSourceEl.innerHTML : '';
 
-            let cardsSvgParts = [];
+            const cardsSvgParts = [];
             layoutPositions.forEach((pos, memberId) => {
                 const m = getMember(memberId);
                 if (!m) return;
@@ -6318,6 +6209,16 @@
             }
 
             safeOn('gmailAccessBtn', 'click', openGmailAccessModal);
+            safeOn('refreshOnlineUsersBtn', 'click', async () => {
+                if (!isSuperadminUser()) return;
+                if (presenceChannel && typeof presenceChannel.track === 'function' && isAuthenticatedGmailSession()) {
+                    try {
+                        await presenceChannel.track(buildCurrentPresencePayload());
+                    } catch (_) {}
+                }
+                syncPresenceMapFromChannel();
+                showToast('Senarai pengguna online realtime dikemas kini.');
+            });
             safeOn('openGmailPopupBtn', 'click', async () => {
                 if (isAuthenticatedGmailSession()) {
                     await performGmailSignOut();
