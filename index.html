@@ -1386,23 +1386,38 @@
                     emailOwnerNames: accessState.emailOwnerNames || {},
                     updatedAt: new Date().toISOString()
                 };
-                const { data: existingRows, error: selErr } = await supabaseClient
-                    .from(SUPABASE_TABLE)
-                    .select('id, payload')
-                    .eq('id', ROLE_CONFIG_ROW_ID);
-                if (selErr) throw selErr;
 
-                if (Array.isArray(existingRows) && existingRows.length > 0) {
-                    const { error: updErr } = await supabaseClient
+                // Gunakan upsert terus supaya baris konfigurasi peranan sentiasa dikemas kini atau dicipta
+                // tanpa bergantung pada SELECT dahulu yang mungkin terhad mengikut polisi.
+                const { error: upsertErr } = await supabaseClient
+                    .from(SUPABASE_TABLE)
+                    .upsert(
+                        {
+                            id: ROLE_CONFIG_ROW_ID,
+                            payload: rolePayload,
+                            updated_at: rolePayload.updatedAt
+                        },
+                        { onConflict: 'id' }
+                    );
+                if (upsertErr) {
+                    const { data: existingRows, error: selErr } = await supabaseClient
                         .from(SUPABASE_TABLE)
-                        .update({ payload: rolePayload, updated_at: rolePayload.updatedAt })
+                        .select('id, payload')
                         .eq('id', ROLE_CONFIG_ROW_ID);
-                    if (updErr) throw updErr;
-                } else {
-                    const { error: insErr } = await supabaseClient
-                        .from(SUPABASE_TABLE)
-                        .insert({ id: ROLE_CONFIG_ROW_ID, payload: rolePayload, updated_at: rolePayload.updatedAt });
-                    if (insErr) throw insErr;
+                    if (selErr) throw selErr;
+
+                    if (Array.isArray(existingRows) && existingRows.length > 0) {
+                        const { error: updErr } = await supabaseClient
+                            .from(SUPABASE_TABLE)
+                            .update({ payload: rolePayload, updated_at: rolePayload.updatedAt })
+                            .eq('id', ROLE_CONFIG_ROW_ID);
+                        if (updErr) throw updErr;
+                    } else {
+                        const { error: insErr } = await supabaseClient
+                            .from(SUPABASE_TABLE)
+                            .insert({ id: ROLE_CONFIG_ROW_ID, payload: rolePayload, updated_at: rolePayload.updatedAt });
+                        if (insErr) throw insErr;
+                    }
                 }
 
                 if (presenceChannel && typeof presenceChannel.send === 'function') {
@@ -1417,6 +1432,8 @@
                 return true;
             } catch (err) {
                 console.warn('Gagal menyimpan konfigurasi peranan ke awan:', err);
+                const errMsg = err && err.message ? err.message : 'Ralat simpan peranan';
+                showToast(`Gagal menyimpan peranan ke awan: ${errMsg}`);
                 return false;
             }
         }
@@ -1444,18 +1461,18 @@
             }
             const rolesObj = payloadObj.roleAssignments || payloadObj.role_assignments;
             if (rolesObj && typeof rolesObj === 'object') {
-                const mergedRoles = { ...(accessState.roleAssignments || {}) };
+                // Utamakan nilai peranan terkini daripada awan supaya perubahan peranan
+                // oleh Superadmin (termasuk menukar semula ke view atau menaikkan ke editor)
+                // konsisten pada semua pelayar.
+                const nextRoles = {};
                 Object.keys(rolesObj).forEach(k => {
                     const nk = normalizeGmailAddress(k);
                     const incomingRole = normalizeRoleValue(rolesObj[k]);
                     if (nk && nk !== lockedSuper) {
-                        const existingRole = normalizeRoleValue(mergedRoles[nk]);
-                        mergedRoles[nk] = (existingRole === 'editor' && incomingRole !== 'editor')
-                            ? existingRole
-                            : incomingRole;
+                        nextRoles[nk] = incomingRole;
                     }
                 });
-                accessState.roleAssignments = mergedRoles;
+                accessState.roleAssignments = nextRoles;
             }
             if (accessState.currentUserEmail) {
                 accessState.currentUserName = resolveOwnerDisplayName(accessState.currentUserEmail, accessState.currentUserName);
