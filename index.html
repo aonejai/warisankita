@@ -1392,6 +1392,16 @@
                         .insert({ id: ROLE_CONFIG_ROW_ID, payload: rolePayload, updated_at: rolePayload.updatedAt });
                     if (insErr) throw insErr;
                 }
+
+                if (presenceChannel && typeof presenceChannel.send === 'function') {
+                    try {
+                        await presenceChannel.send({
+                            type: 'broadcast',
+                            event: 'role_config_updated',
+                            payload: rolePayload
+                        });
+                    } catch (_) {}
+                }
                 return true;
             } catch (err) {
                 console.warn('Gagal menyimpan konfigurasi peranan ke awan:', err);
@@ -1437,6 +1447,9 @@
             }
             saveAccessControlState();
             refreshAccessRoleUI();
+            if (isAuthenticatedGmailSession() && presenceChannel && typeof presenceChannel.track === 'function') {
+                presenceChannel.track(buildCurrentPresencePayload()).catch(() => {});
+            }
         }
 
         function applyAuthenticatedGoogleUser(userObj) {
@@ -1549,15 +1562,39 @@
             return email ? `${email}__${tabSessionTag}` : `guest_${tabSessionTag}`;
         }
 
+        function getOrCreateOnlineSinceIso(email) {
+            const norm = normalizeGmailAddress(email);
+            if (!norm) return new Date().toISOString();
+            const existing = onlineUsersMap.get(norm);
+            if (existing && existing.onlineSinceAt) {
+                const ts = Date.parse(existing.onlineSinceAt);
+                if (!Number.isNaN(ts)) return existing.onlineSinceAt;
+            }
+            try {
+                const storageKey = `warisankita_online_since_v2_${norm}`;
+                const savedIso = sessionStorage.getItem(storageKey);
+                if (savedIso && !Number.isNaN(Date.parse(savedIso))) {
+                    return savedIso;
+                }
+                const nowIso = new Date().toISOString();
+                sessionStorage.setItem(storageKey, nowIso);
+                return nowIso;
+            } catch (_) {
+                return new Date().toISOString();
+            }
+        }
+
         function buildCurrentPresencePayload() {
             const email = normalizeGmailAddress(accessState.currentUserEmail);
             const role = getCurrentUserRole();
             const ownerName = resolveOwnerDisplayName(email, accessState.currentUserName) || email || 'Pengguna';
+            const onlineSinceAt = getOrCreateOnlineSinceIso(email);
             return {
                 email,
                 name: ownerName,
                 role,
                 roleLabel: getRoleLabel(role),
+                onlineSinceAt,
                 lastActiveAt: new Date().toISOString()
             };
         }
@@ -1598,18 +1635,24 @@
                         email,
                         (meta && meta.name) ? String(meta.name).trim() : ''
                     );
-                    const incomingIso = (meta && meta.lastActiveAt) ? String(meta.lastActiveAt) : new Date().toISOString();
                     const prevEntry = nextMap.get(email);
-                    const isNewer = !prevEntry || String(incomingIso) >= String(prevEntry.lastActiveAt || '');
-                    if (isNewer) {
-                        nextMap.set(email, {
-                            email,
-                            name: resolvedName || email,
-                            role: resolvedRole,
-                            roleLabel: getRoleLabel(resolvedRole),
-                            lastActiveAt: incomingIso
-                        });
-                    }
+                    const incomingSinceRaw = (meta && (meta.onlineSinceAt || meta.online_since_at || meta.lastActiveAt)) || '';
+                    const incomingSinceMs = Date.parse(incomingSinceRaw);
+                    const prevSinceMs = prevEntry && prevEntry.onlineSinceAt ? Date.parse(prevEntry.onlineSinceAt) : NaN;
+                    const earliestSinceIso = (!Number.isNaN(incomingSinceMs) && !Number.isNaN(prevSinceMs))
+                        ? new Date(Math.min(incomingSinceMs, prevSinceMs)).toISOString()
+                        : (!Number.isNaN(incomingSinceMs)
+                            ? new Date(incomingSinceMs).toISOString()
+                            : (prevEntry && prevEntry.onlineSinceAt ? prevEntry.onlineSinceAt : new Date().toISOString()));
+
+                    nextMap.set(email, {
+                        email,
+                        name: resolvedName || email,
+                        role: resolvedRole,
+                        roleLabel: getRoleLabel(resolvedRole),
+                        onlineSinceAt: earliestSinceIso,
+                        lastActiveAt: (meta && meta.lastActiveAt) ? String(meta.lastActiveAt) : new Date().toISOString()
+                    });
                 });
             });
 
@@ -1674,6 +1717,15 @@
             upsertLocalOnlineUserRecord();
             await startRealtimeDatabaseSubscription();
 
+            if (!realtimeClockTickTimer) {
+                realtimeClockTickTimer = setInterval(() => {
+                    if (!isAuthenticatedGmailSession()) return;
+                    if (isSuperadminUser()) {
+                        renderOnlineUsersForSuperadmin();
+                    }
+                }, 1000);
+            }
+
             if (!cloudReady || !supabaseClient || typeof supabaseClient.channel !== 'function') {
                 return;
             }
@@ -1696,16 +1748,27 @@
                         })
                         .on('presence', { event: 'leave' }, () => {
                             syncPresenceMapFromChannel();
+                        })
+                        .on('broadcast', { event: 'role_config_updated' }, (msg) => {
+                            const data = msg && msg.payload ? msg.payload : null;
+                            if (data) {
+                                applyRoleConfigPayload(data);
+                                syncPresenceMapFromChannel();
+                            }
                         });
 
                     await presenceChannel.subscribe(async (status) => {
-                        if (status === 'SUBSCRIBED' && isAuthenticatedGmailSession() && presenceChannel) {
-                            await presenceChannel.track(buildCurrentPresencePayload());
+                        if (status === 'SUBSCRIBED' && isAuthenticatedGmailSession() && presenceChannel && typeof presenceChannel.track === 'function') {
+                            try {
+                                await presenceChannel.track(buildCurrentPresencePayload());
+                            } catch (_) {}
                             syncPresenceMapFromChannel();
                         }
                     });
                 } else if (typeof presenceChannel.track === 'function') {
-                    await presenceChannel.track(buildCurrentPresencePayload());
+                    try {
+                        await presenceChannel.track(buildCurrentPresencePayload());
+                    } catch (_) {}
                     syncPresenceMapFromChannel();
                 }
 
@@ -1713,32 +1776,13 @@
                     clearInterval(presenceHeartbeatTimer);
                 }
                 presenceHeartbeatTimer = setInterval(async () => {
-                    if (!isAuthenticatedGmailSession()) return;
-                    const selfPayload = buildCurrentPresencePayload();
-                    if (selfPayload.email) {
-                        onlineUsersMap.set(selfPayload.email, selfPayload);
-                    }
-                    if (presenceChannel && typeof presenceChannel.track === 'function') {
-                        try {
-                            await presenceChannel.track(selfPayload);
-                        } catch (_) {}
-                    }
-                    if (isSuperadminUser()) {
-                        renderOnlineUsersForSuperadmin();
-                    }
-                }, 5000);
-
-                if (!realtimeClockTickTimer) {
-                    realtimeClockTickTimer = setInterval(() => {
-                        if (!isAuthenticatedGmailSession() || !isSuperadminUser()) return;
-                        const modalEl = document.getElementById('gmailAccessModal');
-                        if (modalEl && !modalEl.classList.contains('hidden')) {
-                            renderOnlineUsersForSuperadmin();
-                        }
-                    }, 1000);
-                }
+                    if (!isAuthenticatedGmailSession() || !presenceChannel || typeof presenceChannel.track !== 'function') return;
+                    try {
+                        await presenceChannel.track(buildCurrentPresencePayload());
+                    } catch (_) {}
+                }, 15000);
             } catch (err) {
-                console.warn('Gagal memulakan penjejakan pengguna online:', err);
+                console.warn('Gagal memulakan penjejakan Presence:', err);
                 upsertLocalOnlineUserRecord();
             }
         }
@@ -1752,73 +1796,68 @@
                 clearInterval(realtimeClockTickTimer);
                 realtimeClockTickTimer = null;
             }
-            await stopRealtimeDatabaseSubscription();
             if (presenceChannel && supabaseClient && typeof supabaseClient.removeChannel === 'function') {
                 try {
-                    if (typeof presenceChannel.untrack === 'function') {
-                        await presenceChannel.untrack();
-                    }
                     await supabaseClient.removeChannel(presenceChannel);
                 } catch (_) {}
             }
             presenceChannel = null;
             onlineUsersMap.clear();
             renderOnlineUsersForSuperadmin();
+            await stopRealtimeDatabaseSubscription();
         }
 
-        function formatActiveTimeShort(isoStr) {
-            if (!isoStr) return 'Aktif sekarang';
-            const dt = new Date(isoStr);
-            if (Number.isNaN(dt.getTime())) return 'Aktif sekarang';
-            try {
-                return dt.toLocaleTimeString('ms-MY', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    second: '2-digit',
-                    hour12: false
-                });
-            } catch (_) {
-                return 'Aktif sekarang';
-            }
+        function formatOnlineDuration(sinceIso) {
+            const sinceMs = Date.parse(String(sinceIso || ''));
+            const elapsedSec = Number.isNaN(sinceMs)
+                ? 0
+                : Math.max(0, Math.floor((Date.now() - sinceMs) / 1000));
+            const hrs = Math.floor(elapsedSec / 3600);
+            const mins = Math.floor((elapsedSec % 3600) / 60);
+            const secs = elapsedSec % 60;
+            const pad = (n) => String(n).padStart(2, '0');
+            return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
         }
 
         function renderOnlineUsersForSuperadmin() {
-            const countPill = document.getElementById('superadminOnlineCountPill');
+            const boxEl = document.getElementById('superadminOnlineUsersBox');
             const listEl = document.getElementById('onlineUsersList');
-            if (!countPill || !listEl) return;
+            const countPill = document.getElementById('superadminOnlineCountPill');
+            if (!boxEl || !listEl || !countPill) return;
 
-            const activeList = Array.from(onlineUsersMap.values()).filter(u => Boolean(u && u.email));
-            countPill.textContent = `${activeList.length} Online`;
+            const isSuper = isSuperadminUser();
+            boxEl.classList.toggle('hidden', !isSuper);
+            if (!isSuper) return;
 
-            if (!isSuperadminUser()) {
-                listEl.innerHTML = '';
+            const activeUsers = Array.from(onlineUsersMap.values())
+                .filter(u => u && u.email)
+                .sort((a, b) => {
+                    if (a.role === 'superadmin' && b.role !== 'superadmin') return -1;
+                    if (a.role !== 'superadmin' && b.role === 'superadmin') return 1;
+                    return String(a.name || a.email).localeCompare(String(b.name || b.email));
+                });
+
+            countPill.textContent = `${activeUsers.length} Online`;
+
+            if (activeUsers.length === 0) {
+                listEl.innerHTML = `<p class="text-[11px] text-slate-500 italic">Tiada pengguna aktif dikesan buat masa ini.</p>`;
                 return;
             }
 
-            if (activeList.length === 0) {
-                listEl.innerHTML = `<p class="text-[11px] text-slate-500 italic">Tiada pengguna yang sedang aktif buat masa ini.</p>`;
-                return;
-            }
-
-            activeList.sort((a, b) => {
-                const aSuper = a.role === 'superadmin' ? -1 : 0;
-                const bSuper = b.role === 'superadmin' ? -1 : 0;
-                if (aSuper !== bSuper) return aSuper - bSuper;
-                return String(a.name || a.email).localeCompare(String(b.name || b.email));
-            });
-
-            listEl.innerHTML = activeList.map(u => {
-                const timeTxt = formatActiveTimeShort(u.lastActiveAt);
+            listEl.innerHTML = activeUsers.map(u => {
+                const roleText = getRoleLabel(u.role);
+                const durationLabel = formatOnlineDuration(u.onlineSinceAt || u.lastActiveAt);
+                const displayName = u.name || formatNameFromEmailAddress(u.email) || u.email;
                 return `
                     <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-emerald-200/80 text-xs">
                         <div class="min-w-0">
                             <p class="font-bold text-slate-900 truncate flex items-center gap-1.5">
                                 <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                                <span class="truncate">${escapeHtml(u.name || u.email)}</span>
+                                <span class="truncate">${escapeHtml(displayName)}</span>
                             </p>
-                            <p class="text-[10.5px] text-slate-500 truncate">${escapeHtml(u.email)} • <span class="font-bold text-emerald-800">${escapeHtml(u.roleLabel || getRoleLabel(u.role))}</span></p>
+                            <p class="text-[10.5px] text-slate-500 truncate">${escapeHtml(u.email)} • <span class="font-bold text-emerald-800">${escapeHtml(roleText)}</span></p>
                         </div>
-                        <span class="text-[10px] font-mono text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">${escapeHtml(timeTxt)}</span>
+                        <span class="text-[10px] font-mono font-semibold text-emerald-900 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/70 shrink-0 tabular-nums" title="Tempoh sedang online">${escapeHtml(durationLabel)}</span>
                     </div>
                 `;
             }).join('');
@@ -1902,14 +1941,6 @@
             if (grantControls) {
                 grantControls.classList.toggle('hidden', !isSuper);
             }
-            const onlineBox = document.getElementById('superadminOnlineUsersBox');
-            if (onlineBox) {
-                onlineBox.classList.toggle('hidden', !isSuper);
-            }
-            if (isSuper) {
-                upsertLocalOnlineUserRecord();
-                syncPresenceMapFromChannel();
-            }
 
             if (listEl && isSuper) {
                 const entries = Object.entries(accessState.roleAssignments || {});
@@ -1955,6 +1986,8 @@
                     });
                 }
             }
+
+            renderOnlineUsersForSuperadmin();
 
             const editActionIds = [
                 'addRootFounderBtn',
@@ -5868,6 +5901,8 @@
             refreshAccessRoleUI();
             if (!isAuthenticatedGmailSession()) {
                 openGmailAccessModal();
+            } else {
+                await startPresenceTracking();
             }
             startPeriodicDatabaseSync();
             startRemoteIndexHtmlWatcher();
@@ -6236,6 +6271,12 @@
             });
 
             const performGmailSignOut = async () => {
+                const activeEmail = normalizeGmailAddress(accessState.currentUserEmail);
+                if (activeEmail) {
+                    try {
+                        sessionStorage.removeItem(`warisankita_online_since_v2_${activeEmail}`);
+                    } catch (_) {}
+                }
                 await stopPresenceTracking();
                 try {
                     if (cloudReady && supabaseClient && supabaseClient.auth && typeof supabaseClient.auth.signOut === 'function') {
