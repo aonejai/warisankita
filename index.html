@@ -1159,10 +1159,22 @@
 
         function normalizeRoleValue(val) {
             const clean = String(val || '').trim().toLowerCase();
-            if (clean === 'editor' || clean === 'edit') return 'editor';
-            if (clean === 'superadmin' || clean === 'super_admin' || clean === 'admin') return 'superadmin';
-            if (clean === 'view' || clean === 'view_only' || clean === 'view only' || clean === 'viewer') return 'view';
+            if (clean === 'editor' || clean === 'edit' || clean === 'can_edit' || clean === 'write') return 'editor';
+            if (clean === 'superadmin' || clean === 'super_admin' || clean === 'super-admin' || clean === 'admin') return 'superadmin';
+            if (clean === 'view' || clean === 'view_only' || clean === 'view only' || clean === 'view-only' || clean === 'viewer' || clean === 'read') return 'view';
             return 'view';
+        }
+
+        function lookupAssignedRoleForEmail(email) {
+            const norm = normalizeGmailAddress(email);
+            if (!norm || !accessState.roleAssignments || typeof accessState.roleAssignments !== 'object') {
+                return 'view';
+            }
+            if (Object.prototype.hasOwnProperty.call(accessState.roleAssignments, norm)) {
+                return normalizeRoleValue(accessState.roleAssignments[norm]);
+            }
+            const matchedKey = Object.keys(accessState.roleAssignments).find(k => normalizeGmailAddress(k) === norm);
+            return matchedKey ? normalizeRoleValue(accessState.roleAssignments[matchedKey]) : 'view';
         }
 
         async function startGoogleOAuthSignIn(preferredEmail = '') {
@@ -1213,13 +1225,13 @@
                 email: cleanPreferredEmail,
                 user_metadata: { full_name: ownerName, name: ownerName }
             });
-            await startPresenceTracking();
             if (cloudReady && supabaseClient) {
                 await loadFromCloud(false);
                 if (cleanPreferredEmail === lockedSuper && isSuperadminUser()) {
                     await pushRoleConfigToCloud();
                 }
             }
+            await startPresenceTracking();
             closeGmailAccessModal();
             renderTree();
             if (members.length > 0) fitTreeToScreen(true);
@@ -1266,7 +1278,7 @@
             if (superEmail && email === superEmail) {
                 return accessState.superadminVerified ? 'superadmin' : 'view';
             }
-            const assigned = normalizeRoleValue(accessState.roleAssignments && accessState.roleAssignments[email]);
+            const assigned = lookupAssignedRoleForEmail(email);
             if (assigned === 'editor' || assigned === 'superadmin') return assigned;
             return 'view';
         }
@@ -1435,9 +1447,12 @@
                 const mergedRoles = { ...(accessState.roleAssignments || {}) };
                 Object.keys(rolesObj).forEach(k => {
                     const nk = normalizeGmailAddress(k);
-                    const val = normalizeRoleValue(rolesObj[k]);
+                    const incomingRole = normalizeRoleValue(rolesObj[k]);
                     if (nk && nk !== lockedSuper) {
-                        mergedRoles[nk] = val;
+                        const existingRole = normalizeRoleValue(mergedRoles[nk]);
+                        mergedRoles[nk] = (existingRole === 'editor' && incomingRole !== 'editor')
+                            ? existingRole
+                            : incomingRole;
                     }
                 });
                 accessState.roleAssignments = mergedRoles;
@@ -1497,6 +1512,7 @@
                     const { data, error } = await supabaseClient.auth.getSession();
                     if (!error && data && data.session && data.session.user) {
                         applyAuthenticatedGoogleUser(data.session.user);
+                        await loadFromCloud(false);
                         await startPresenceTracking();
                     }
                 }
@@ -1504,7 +1520,6 @@
                     supabaseClient.auth.onAuthStateChange(async (event, session) => {
                         if (session && session.user) {
                             applyAuthenticatedGoogleUser(session.user);
-                            await startPresenceTracking();
                             if (event === 'SIGNED_IN') {
                                 if (cloudReady && supabaseClient) {
                                     await loadFromCloud(false);
@@ -1535,6 +1550,7 @@
                                 }
                                 showToast(`Log masuk Google berjaya: ${normalizeGmailAddress(session.user.email)}`);
                             }
+                            await startPresenceTracking();
                         } else if (event === 'SIGNED_OUT') {
                             applyAuthenticatedGoogleUser(null);
                             await stopPresenceTracking();
@@ -1627,9 +1643,9 @@
                     const resolvedRole = (email === normalizeGmailAddress(FIXED_SUPERADMIN_EMAIL))
                         ? 'superadmin'
                         : normalizeRoleValue(
-                            (accessState.roleAssignments && accessState.roleAssignments[email]) ||
-                            (meta && meta.role) ||
-                            'view'
+                            lookupAssignedRoleForEmail(email) !== 'view'
+                                ? lookupAssignedRoleForEmail(email)
+                                : ((meta && meta.role) || 'view')
                         );
                     const resolvedName = resolveOwnerDisplayName(
                         email,
@@ -6305,7 +6321,7 @@
                 const targetInput = document.getElementById('grantMemberEmailInput');
                 const roleSelect = document.getElementById('grantMemberRoleSelect');
                 const targetEmail = normalizeGmailAddress(targetInput ? targetInput.value : '');
-                const chosenRole = roleSelect && roleSelect.value === 'editor' ? 'editor' : 'view';
+                const chosenRole = normalizeRoleValue(roleSelect ? roleSelect.value : 'view');
 
                 if (!isValidGmailFormat(targetEmail)) {
                     showToast('Sila masukkan alamat Gmail ahli yang sah.');
