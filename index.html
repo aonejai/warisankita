@@ -5068,7 +5068,14 @@
             const offsetY = pad - minY;
 
             const svgSourceEl = document.getElementById('connectionsSvg');
-            const clonedSvgInner = svgSourceEl ? svgSourceEl.innerHTML : '';
+            const clonedSvgWrapper = document.createElement('div');
+            clonedSvgWrapper.innerHTML = svgSourceEl ? svgSourceEl.innerHTML : '';
+            clonedSvgWrapper.querySelectorAll('path').forEach(p => {
+                if (!p.getAttribute('fill')) {
+                    p.setAttribute('fill', 'none');
+                }
+            });
+            const clonedSvgInner = clonedSvgWrapper.innerHTML;
 
             const cardsSvgParts = [];
             layoutPositions.forEach((pos, memberId) => {
