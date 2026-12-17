@@ -5071,8 +5071,35 @@
             const clonedSvgWrapper = document.createElement('div');
             clonedSvgWrapper.innerHTML = svgSourceEl ? svgSourceEl.innerHTML : '';
             clonedSvgWrapper.querySelectorAll('path').forEach(p => {
-                if (!p.getAttribute('fill')) {
-                    p.setAttribute('fill', 'none');
+                p.setAttribute('fill', 'none');
+                const cls = p.getAttribute('class') || '';
+                const isAdopted = cls.includes('adopted-link');
+                const isHighlighted = cls.includes('highlighted');
+                const isDimmed = cls.includes('dimmed');
+                const strokeColor = isHighlighted ? '#d97706' : (isAdopted ? '#0284c7' : '#94a3b8');
+                const strokeWidth = isHighlighted ? '3px' : '2.2px';
+                p.setAttribute('stroke', strokeColor);
+                p.setAttribute('stroke-width', strokeWidth);
+                p.setAttribute('stroke-linecap', 'round');
+                p.setAttribute('stroke-linejoin', 'round');
+                if (isAdopted) {
+                    p.setAttribute('stroke-dasharray', isHighlighted ? '7 5' : '6 5');
+                }
+                if (isDimmed) {
+                    p.setAttribute('opacity', '0.22');
+                }
+            });
+            clonedSvgWrapper.querySelectorAll('line').forEach(l => {
+                const cls = l.getAttribute('class') || '';
+                const isDivorced = cls.includes('divorced');
+                if (!l.getAttribute('stroke')) {
+                    l.setAttribute('stroke', isDivorced ? '#94a3b8' : '#f59e0b');
+                }
+                if (!l.getAttribute('stroke-width')) {
+                    l.setAttribute('stroke-width', isDivorced ? '2.2px' : '2.5px');
+                }
+                if (!l.getAttribute('stroke-dasharray')) {
+                    l.setAttribute('stroke-dasharray', isDivorced ? '3 4' : '4 3');
                 }
             });
             const clonedSvgInner = clonedSvgWrapper.innerHTML;
