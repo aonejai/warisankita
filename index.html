@@ -114,9 +114,14 @@
 
         /* Penyesuaian responsif khusus untuk saiz HP & iPad */
         @media (max-width: 1023px) {
+            header {
+                min-height: 4.5rem;
+                padding-top: 0.5rem;
+                padding-bottom: 0.5rem;
+            }
             #legendPanel {
                 width: min(17.5rem, calc(100vw - 2rem));
-                max-height: calc(100dvh - 8.5rem);
+                max-height: calc(100dvh - 9rem);
                 top: 0.75rem;
                 left: 0.75rem;
                 padding: 0.875rem;
@@ -124,20 +129,23 @@
         }
 
         @media (max-width: 639px) {
+            header {
+                min-height: 4.75rem;
+            }
             #headerLiveClockBadge {
                 display: inline-flex !important;
-                padding: 0.3rem 0.45rem;
-                font-size: 9.5px;
-                gap: 0.2rem;
+                padding: 0.35rem 0.5rem;
+                font-size: 10px;
+                gap: 0.25rem;
             }
             #headerLiveClockText {
-                max-width: 5.4rem;
+                max-width: 6rem;
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
             }
             #currentGmailBadgeText {
-                max-width: 5.5rem;
+                max-width: 6.5rem;
             }
             #profileDrawer button,
             #profileDrawer select {
@@ -146,18 +154,43 @@
         }
 
         @media (min-width: 640px) and (max-width: 1023px) {
+            header {
+                min-height: 4.75rem;
+            }
             #headerLiveClockBadge {
-                padding: 0.35rem 0.55rem;
-                font-size: 10.5px;
+                padding: 0.35rem 0.5rem;
+                font-size: 10px;
+                gap: 0.25rem;
             }
             #headerLiveClockText {
-                max-width: 6.5rem;
+                max-width: 6rem;
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
             }
             #currentGmailBadgeText {
+                display: inline;
                 max-width: 7.5rem;
+            }
+            #gmailAccessBtn {
+                max-width: 11.5rem;
+            }
+            #openGmailPopupBtn {
+                padding: 0.3rem 0.55rem;
+                font-size: 10px;
+            }
+            #toggleLegendBtn {
+                padding: 0.45rem 0.6rem;
+                font-size: 11px;
+            }
+            #dataMenuBtn {
+                padding: 0.45rem 0.6rem;
+                font-size: 11px;
+                gap: 0.3rem;
+            }
+            #autoSyncTimerBadge {
+                padding: 0.12rem 0.35rem;
+                font-size: 10px;
             }
             #profileDrawer {
                 width: 24rem;
@@ -188,10 +221,10 @@
 <body class="h-dvh w-screen overflow-hidden flex flex-col bg-sage-50 text-slate-800 font-sans antialiased">
 
     <!-- ================= BAR NAVIGASI ATAS ================= -->
-    <header class="relative min-h-16 bg-white/95 backdrop-blur-md border-b border-emerald-950/10 px-2.5 sm:px-6 py-2 flex items-center justify-between gap-2 sm:gap-3 z-40 shrink-0 shadow-sm">
+    <header class="relative min-h-16 sm:min-h-[4.75rem] bg-white/95 backdrop-blur-md border-b border-emerald-950/10 px-2.5 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-3 z-40 shrink-0 shadow-sm">
         <div class="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-700 to-emerald-900 flex items-center justify-center text-amber-300 shadow-md shrink-0">
-                <i data-lucide="network" class="w-5 h-5"></i>
+            <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-emerald-700 to-emerald-900 flex items-center justify-center text-amber-300 shadow-md shrink-0">
+                <i data-lucide="network" class="w-5 h-5 sm:w-5 sm:h-5"></i>
             </div>
             <div class="min-w-0">
                 <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
@@ -215,14 +248,14 @@
             </div>
         </div>
 
-        <div class="relative flex-1 max-w-md mx-0.5 sm:mx-2 md:mx-3 min-w-[6.5rem]">
+        <div class="relative flex-1 max-w-md mx-0.5 sm:mx-1.5 md:mx-3 min-w-[4.5rem] sm:min-w-[5.5rem]">
             <div class="relative flex items-center">
                 <i data-lucide="search" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 absolute left-2.5 sm:left-3.5 pointer-events-none"></i>
                 <input
                     id="searchInput"
                     type="text"
                     placeholder="Cari nama, panggilan atau tempat asal..."
-                    class="w-full pl-8 sm:pl-10 pr-7 sm:pr-9 py-1.5 sm:py-2 rounded-xl bg-slate-100/90 hover:bg-slate-100 focus:bg-white border border-transparent focus:border-emerald-600 text-xs sm:text-sm outline-none transition-all"
+                    class="w-full pl-8 sm:pl-10 pr-8 sm:pr-9 py-2 rounded-xl bg-slate-100/90 hover:bg-slate-100 focus:bg-white border border-transparent focus:border-emerald-600 text-xs sm:text-sm outline-none transition-all"
                 >
                 <button id="clearSearchBtn" type="button" class="hidden absolute right-2 sm:right-2.5 p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer">
                     <i data-lucide="x" class="w-3.5 h-3.5"></i>
